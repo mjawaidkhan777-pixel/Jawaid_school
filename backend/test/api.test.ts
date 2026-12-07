@@ -1,0 +1,394 @@
+/**
+ * End-to-end API tests against a real PostgreSQL database (TEST_DATABASE_URL).
+ * The schema is dropped and re-created at the start of the run.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { buildApp } from '../src/app.js';
+import { createPool, type Db } from '../src/db/pool.js';
+import { migrate } from '../src/db/migrate.js';
+import { generateCardKeys, loadCardKeys, signCardToken } from '../src/lib/cardToken.js';
+import { hashSecret } from '../src/lib/password.js';
+import { signWebhook } from '../src/routes/payments.js';
+import type { AppConfig } from '../src/config.js';
+
+const DB_URL = process.env.TEST_DATABASE_URL ?? 'postgres://school:school@localhost:5432/school_test';
+const RS = (n: number) => n * 100;
+const PW = 'Password123!';
+
+let db: Db;
+let app: FastifyInstance;
+let config: AppConfig;
+let schoolId: string;
+const tokens: Record<string, string> = {};
+const ids: Record<string, string> = {};
+
+async function call(method: string, url: string, who?: string, body?: unknown, headers: Record<string, string> = {}) {
+  const res = await app.inject({
+    method: method as 'GET',
+    url,
+    headers: { ...(who ? { authorization: `Bearer ${tokens[who]}` } : {}), ...headers },
+    ...(body !== undefined ? { payload: body as object } : {}),
+  });
+  const json = res.headers['content-type']?.toString().includes('application/json') ? res.json() : res.body;
+  return { status: res.statusCode, body: json as any, raw: res };
+}
+
+async function webhook(provider: string, payload: object) {
+  const raw = JSON.stringify(payload);
+  return call('POST', `/payments/webhook/${provider}`, undefined, raw, {
+    'content-type': 'application/json',
+    'x-signature': signWebhook(raw, config.paymentWebhookSecret),
+  });
+}
+
+beforeAll(async () => {
+  db = createPool(DB_URL);
+  await db.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+  await migrate(db, () => {});
+  config = {
+    databaseUrl: DB_URL,
+    jwtSecret: 'test-secret-test-secret-test-secret',
+    cardKeys: loadCardKeys(generateCardKeys().privatePem),
+    paymentWebhookSecret: 'whsec_test',
+    port: 0,
+  };
+  app = await buildApp(config, db);
+
+  schoolId = (await db.query<{ id: string }>(`INSERT INTO schools (name) VALUES ('Test School') RETURNING id`)).rows[0].id;
+  const pw = await hashSecret(PW);
+  for (const [key, role] of [['admin', 'admin'], ['accounts', 'accountant'], ['canteen', 'canteen'], ['gate', 'gate'], ['parent', 'parent'], ['otherParent', 'parent']]) {
+    const u = await db.query<{ id: string }>(
+      'INSERT INTO users (school_id, email, full_name, role, password_hash) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+      [schoolId, `${key.toLowerCase()}@t.school`, key, role, pw],
+    );
+    ids[key] = u.rows[0].id;
+    const login = await call('POST', '/auth/login', undefined, { schoolId, email: `${key.toLowerCase()}@t.school`, password: PW });
+    expect(login.status).toBe(200);
+    tokens[key] = login.body.token;
+  }
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.end();
+});
+
+describe('auth', () => {
+  it('rejects a wrong password with a generic message', async () => {
+    const r = await call('POST', '/auth/login', undefined, { schoolId, email: 'admin@t.school', password: 'nope' });
+    expect(r.status).toBe(401);
+    expect(r.body.message).toBe('Invalid email or password');
+  });
+
+  it('blocks roles from admin endpoints', async () => {
+    expect((await call('POST', '/classes', 'parent', { name: 'X', level: 1 })).status).toBe(403);
+    expect((await call('POST', '/classes', undefined, { name: 'X', level: 1 })).status).toBe(401);
+  });
+});
+
+describe('setup: classes, fees, family of three', () => {
+  it('creates classes, fee types and fee structures', async () => {
+    for (const [k, level] of [['g2', 2], ['g6', 6], ['g9', 9]] as const) {
+      const r = await call('POST', '/classes', 'admin', { name: `Grade ${level}`, level });
+      expect(r.status).toBe(201);
+      ids[k] = r.body.id;
+    }
+    const t = await call('POST', '/fee-types', 'admin', { code: 'TUITION', name: 'Tuition fee', siblingDiscountApplies: true });
+    const tr = await call('POST', '/fee-types', 'admin', { code: 'TRANSPORT', name: 'Transport fee' });
+    ids.tuition = t.body.id;
+    ids.transport = tr.body.id;
+    for (const c of ['g2', 'g6', 'g9']) {
+      expect((await call('PUT', '/fee-structures', 'admin', { classId: ids[c], feeTypeId: ids.tuition, amountMinor: RS(10_000) })).status).toBe(200);
+    }
+    await call('PUT', '/fee-structures', 'admin', { classId: ids.g6, feeTypeId: ids.transport, amountMinor: RS(3_000) });
+  });
+
+  it('creates the family and links siblings by guardian CNIC', async () => {
+    const f = await call('POST', '/families', 'admin', {
+      familyCode: 'FAM-001', guardianName: 'Imran Khan', guardianNationalId: '35202-1234567-1', guardianUserIds: [ids.parent],
+    });
+    expect(f.status).toBe(201);
+    ids.family = f.body.id;
+
+    const other = await call('POST', '/families', 'admin', {
+      familyCode: 'FAM-002', guardianName: 'Other', guardianNationalId: '35202-7654321-1', guardianUserIds: [ids.otherParent],
+    });
+    ids.otherFamily = other.body.id;
+
+    // Lookup ignores dashes, so the admissions desk finds the existing family.
+    const look = await call('GET', '/families/lookup?nationalId=3520212345671', 'admin');
+    expect(look.body.id).toBe(ids.family);
+
+    for (const [k, first, dob, cls, allergies] of [
+      ['bilal', 'Bilal', '2019-01-20', 'g2', ['peanuts']],
+      ['ahmed', 'Ahmed', '2012-03-14', 'g9', []],
+      ['sara', 'Sara', '2015-07-02', 'g6', []],
+    ] as const) {
+      const r = await call('POST', '/students', 'admin', {
+        familyId: ids.family, classId: ids[cls], admissionNo: `A-${k}`, firstName: first, lastName: 'Khan', dateOfBirth: dob, allergies,
+      });
+      expect(r.status).toBe(201);
+      ids[k] = r.body.id;
+    }
+    const o = await call('POST', '/students', 'admin', {
+      familyId: ids.otherFamily, classId: ids.g2, admissionNo: 'B-1', firstName: 'Zara', lastName: 'Ali', dateOfBirth: '2018-01-01',
+    });
+    ids.zara = o.body.id;
+  });
+});
+
+describe('sibling discount via API', () => {
+  it('defaults to 15% for every younger sibling when no policy row exists', async () => {
+    const r = await call('GET', `/billing/preview?familyId=${ids.family}&period=2027-01-01`, 'accounts');
+    expect(r.status).toBe(200);
+    const by = Object.fromEntries(r.body.students.map((s: any) => [s.studentId, s]));
+    expect(by[ids.ahmed].totalMinor).toBe(RS(10_000));
+    expect(by[ids.sara].totalMinor).toBe(RS(8_500 + 3_000)); // transport not discounted
+    expect(by[ids.bilal].totalMinor).toBe(RS(8_500));
+    expect(r.body.savedMinor).toBe(RS(3_000));
+  });
+
+  it('admin changes the policy from a given month; earlier months keep the old rate', async () => {
+    const r = await call('PUT', '/settings/sibling-discount', 'admin', { defaultValue: 20, effectiveFrom: '2027-03-01', reason: 'board decision' });
+    expect(r.status).toBe(200);
+    const feb = await call('GET', `/billing/preview?familyId=${ids.family}&period=2027-02-01`, 'accounts');
+    const mar = await call('GET', `/billing/preview?familyId=${ids.family}&period=2027-03-01`, 'accounts');
+    expect(feb.body.savedMinor).toBe(RS(3_000));
+    expect(mar.body.savedMinor).toBe(RS(4_000));
+
+    const log = await call('GET', '/audit-log?entity=sibling_discount_policies', 'admin');
+    expect(log.body[0].reason).toBe('board decision');
+  });
+
+  it('rejects an invalid percentage and a mid-month effective date', async () => {
+    expect((await call('PUT', '/settings/sibling-discount', 'admin', { defaultValue: 150 })).status).toBe(400);
+    expect((await call('PUT', '/settings/sibling-discount', 'admin', { defaultValue: 10, effectiveFrom: '2027-03-15' })).status).toBe(400);
+    expect((await call('PUT', '/settings/sibling-discount', 'accounts', { defaultValue: 10 })).status).toBe(403);
+  });
+
+  it('per-family override with a reason, recorded in the audit log', async () => {
+    const r = await call('PUT', `/families/${ids.family}/sibling-discount`, 'admin', { value: 25, reason: 'staff child' });
+    expect(r.body.sibling_discount_override).toBe(25);
+    const p = await call('GET', `/billing/preview?familyId=${ids.family}&period=2027-01-01`, 'accounts');
+    expect(p.body.savedMinor).toBe(RS(5_000));
+    await call('PUT', `/families/${ids.family}/sibling-discount`, 'admin', { value: null, reason: 'reset' });
+  });
+});
+
+describe('invoices and payments', () => {
+  it('generates vouchers once per student per month (idempotent)', async () => {
+    const r = await call('POST', '/billing/generate', 'accounts', { period: '2027-01-01', dueDate: '2027-01-10' });
+    expect(r.body).toEqual({ created: 4, skippedExisting: 0, families: 2 });
+    const again = await call('POST', '/billing/generate', 'accounts', { period: '2027-01-01', dueDate: '2027-01-10' });
+    expect(again.body).toEqual({ created: 0, skippedExisting: 4, families: 0 });
+
+    const list = await call('GET', `/invoices?period=2027-01-01&familyId=${ids.family}`, 'accounts');
+    expect(list.body.map((i: any) => [i.student_name, i.sibling_position, i.total_minor])).toEqual([
+      ['Ahmed Khan', 1, RS(10_000)],
+      ['Sara Khan', 2, RS(11_500)],
+      ['Bilal Khan', 3, RS(8_500)],
+    ]);
+    ids.saraInvoice = list.body[1].id;
+    ids.saraVoucher = list.body[1].voucher_no;
+    expect(ids.saraVoucher).toMatch(/^202701\d{7}$/);
+  });
+
+  it('parent sees family vouchers with discount and a QR to pay', async () => {
+    const r = await call('GET', '/me/invoices', 'parent');
+    expect(r.body.outstandingMinor).toBe(RS(30_000));
+    const sara = r.body.invoices.find((i: any) => i.id === ids.saraInvoice);
+    expect(sara.sibling_discount_minor).toBe(RS(1_500));
+
+    const inv = await call('GET', `/invoices/${ids.saraInvoice}`, 'parent');
+    expect(inv.body.qrPayload).toContain(`/v/${ids.saraVoucher}`);
+    const png = await call('GET', `/invoices/${ids.saraInvoice}/qr.png`, 'parent');
+    expect(png.raw.headers['content-type']).toBe('image/png');
+  });
+
+  it("parent cannot see another family's invoice", async () => {
+    expect((await call('GET', `/invoices/${ids.saraInvoice}`, 'otherParent')).status).toBe(404);
+  });
+
+  it('rejects a webhook with a bad signature', async () => {
+    const r = await call('POST', '/payments/webhook/raast', undefined,
+      JSON.stringify({ schoolId, reference: ids.saraVoucher, amountMinor: RS(11_500), externalRef: 'X' }),
+      { 'content-type': 'application/json', 'x-signature': 'deadbeef' });
+    expect(r.status).toBe(401);
+  });
+
+  it('applies partial then full payment; gateway retries are not double-counted', async () => {
+    const p1 = await webhook('raast', { schoolId, reference: ids.saraVoucher, amountMinor: RS(5_000), externalRef: 'RAAST-1' });
+    expect(p1.status).toBe(201);
+    const retry = await webhook('raast', { schoolId, reference: ids.saraVoucher, amountMinor: RS(5_000), externalRef: 'RAAST-1' });
+    expect(retry.status).toBe(200);
+    expect(retry.body.status).toBe('duplicate');
+
+    let inv = await call('GET', `/invoices/${ids.saraInvoice}`, 'accounts');
+    expect([inv.body.status, inv.body.paid_minor]).toEqual(['partial', RS(5_000)]);
+
+    await call('POST', '/payments/manual', 'accounts', { voucherNo: ids.saraVoucher, amountMinor: RS(6_500), method: 'cash', receiptNo: 'R-77' });
+    inv = await call('GET', `/invoices/${ids.saraInvoice}`, 'accounts');
+    expect([inv.body.status, inv.body.paid_minor]).toEqual(['paid', RS(11_500)]);
+
+    const notes = await call('GET', '/me/notifications', 'parent');
+    expect(notes.body.some((n: any) => n.title === 'Payment received')).toBe(true);
+  });
+});
+
+describe('QR student cards: attendance', () => {
+  it('issues a card; re-issuing revokes the old one', async () => {
+    const first = await call('POST', `/students/${ids.ahmed}/cards`, 'admin', {});
+    expect(first.status).toBe(201);
+    const second = await call('POST', `/students/${ids.ahmed}/cards`, 'admin', { reason: 'lost' });
+    ids.ahmedOldToken = first.body.token;
+    ids.ahmedToken = second.body.token;
+    ids.ahmedCard = second.body.id;
+
+    const png = await call('GET', `/cards/${ids.ahmedCard}/qr.png`, 'admin');
+    expect(png.raw.headers['content-type']).toBe('image/png');
+  });
+
+  it('gate scan records attendance, notifies parents, ignores double scans', async () => {
+    const r = await call('POST', '/scan', 'gate', { cardToken: ids.ahmedToken, kind: 'gate_in', location: 'Main gate' });
+    expect(r.status).toBe(200);
+    expect(r.body.duplicate).toBe(false);
+    expect(r.body.student.name).toBe('Ahmed Khan');
+    const again = await call('POST', '/scan', 'gate', { cardToken: ids.ahmedToken, kind: 'gate_in' });
+    expect(again.body.duplicate).toBe(true);
+
+    const notes = await call('GET', '/me/notifications', 'parent');
+    expect(notes.body.filter((n: any) => n.category === 'attendance')).toHaveLength(1);
+    expect(notes.body[0].body).toMatch(/^Ahmed Khan entered school at \d{1,2}:\d{2} [AP]M \(Main gate\)\.$/);
+  });
+
+  it('rejects the old (replaced) card and forged cards', async () => {
+    expect((await call('POST', '/scan', 'gate', { cardToken: ids.ahmedOldToken, kind: 'gate_in' })).body.error).toBe('card_revoked');
+    const forged = signCardToken(randomUUID(), loadCardKeys(generateCardKeys().privatePem));
+    expect((await call('POST', '/scan', 'gate', { cardToken: forged, kind: 'gate_in' })).body.error).toBe('card_invalid');
+  });
+
+  it('scanners can fetch the public key and the revocation list', async () => {
+    const k = await call('GET', '/cards/public-key', 'gate');
+    expect(k.body.publicKeyPem).toContain('BEGIN PUBLIC KEY');
+    expect(k.body.publicKeyPem).not.toContain('PRIVATE');
+    const rev = await call('GET', '/cards/revoked', 'canteen');
+    expect(rev.body.revoked).toHaveLength(1);
+  });
+});
+
+describe('wallet and canteen', () => {
+  const item = async (name: string, category: string, rs: number, allergens: string[] = []) =>
+    (await call('POST', '/pos/items', 'admin', { name, category, priceMinor: RS(rs), allergens })).body.id;
+
+  it('sets up catalogue and cards', async () => {
+    ids.sandwich = await item('Sandwich', 'meals', 150);
+    ids.juice = await item('Juice', 'drinks', 80);
+    ids.cola = await item('Cola', 'soft_drinks', 100);
+    ids.cookie = await item('Peanut cookie', 'snacks', 50, ['peanuts']);
+    ids.bilalToken = (await call('POST', `/students/${ids.bilal}/cards`, 'admin', {})).body.token;
+    const items = await call('GET', '/pos/items', 'canteen');
+    expect(items.body).toHaveLength(4);
+  });
+
+  it('top-up is credited only after the gateway confirms', async () => {
+    const t = await call('POST', `/wallets/${ids.bilal}/topups`, 'parent', { amountMinor: RS(1_000) });
+    expect(t.status).toBe(201);
+    expect((await call('GET', `/wallets/${ids.bilal}`, 'parent')).body.balance_minor).toBe(0);
+
+    const mismatch = await webhook('jazzcash', { schoolId, reference: t.body.reference, amountMinor: RS(999), externalRef: 'JC-0' });
+    expect(mismatch.status).toBe(400);
+    const ok = await webhook('jazzcash', { schoolId, reference: t.body.reference, amountMinor: RS(1_000), externalRef: 'JC-1' });
+    expect(ok.body).toMatchObject({ status: 'applied', kind: 'topup' });
+    expect((await call('GET', `/wallets/${ids.bilal}`, 'parent')).body.balance_minor).toBe(RS(1_000));
+  });
+
+  it('other parents cannot see or top up this wallet', async () => {
+    expect((await call('GET', `/wallets/${ids.bilal}`, 'otherParent')).status).toBe(404);
+    expect((await call('POST', `/wallets/${ids.bilal}/topups`, 'otherParent', { amountMinor: RS(500) })).status).toBe(404);
+  });
+
+  it('parent sets controls: daily limit Rs 300, PIN above Rs 200, no soft drinks', async () => {
+    const r = await call('PUT', `/wallets/${ids.bilal}/controls`, 'parent', {
+      dailyLimitMinor: RS(300), pin: '4321', pinThresholdMinor: RS(200), blockedCategories: ['soft_drinks'],
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.pin_set).toBe(true);
+    expect(r.body).not.toHaveProperty('pin_hash');
+  });
+
+  const buy = (items: { itemId: string; qty: number }[], extra: object = {}) =>
+    call('POST', '/pos/purchase', 'canteen', { cardToken: ids.bilalToken, items, clientTxnId: randomUUID(), ...extra });
+
+  it('normal purchase deducts balance and notifies parent', async () => {
+    const r = await buy([{ itemId: ids.sandwich, qty: 1 }]);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ totalMinor: RS(150), balanceAfter: RS(850), studentName: 'Bilal Khan' });
+    const notes = await call('GET', '/me/notifications', 'parent');
+    expect(notes.body[0].title).toBe('Purchase by Bilal Khan');
+  });
+
+  it('is idempotent on clientTxnId (POS retry after network blip)', async () => {
+    const txn = randomUUID();
+    const a = await buy([{ itemId: ids.juice, qty: 1 }], { clientTxnId: txn });
+    const b = await buy([{ itemId: ids.juice, qty: 1 }], { clientTxnId: txn });
+    expect(b.body.duplicate).toBe(true);
+    expect(b.body.transactionId).toBe(a.body.transactionId);
+    expect((await call('GET', `/wallets/${ids.bilal}`, 'parent')).body.balance_minor).toBe(RS(770));
+  });
+
+  it('refuses blocked categories and allergens', async () => {
+    expect((await buy([{ itemId: ids.cola, qty: 1 }])).body.error).toBe('item_blocked');
+    const allergy = await buy([{ itemId: ids.cookie, qty: 1 }]);
+    expect(allergy.status).toBe(422);
+    expect(allergy.body).toMatchObject({ error: 'allergy', details: ['Peanut cookie'] });
+  });
+
+  it('requires the PIN above the threshold', async () => {
+    // Raise the daily limit so only the PIN rule is being tested here.
+    const needPin = await call('PUT', `/wallets/${ids.bilal}/controls`, 'parent', { dailyLimitMinor: RS(1_000) });
+    expect(needPin.status).toBe(200);
+    expect((await buy([{ itemId: ids.sandwich, qty: 2 }])).body.error).toBe('pin_required');
+    expect((await buy([{ itemId: ids.sandwich, qty: 2 }], { pin: '0000' })).body.error).toBe('pin_incorrect');
+    const ok = await buy([{ itemId: ids.sandwich, qty: 2 }], { pin: '4321' });
+    expect(ok.body.balanceAfter).toBe(RS(470));
+  });
+
+  it('enforces the daily limit', async () => {
+    await call('PUT', `/wallets/${ids.bilal}/controls`, 'parent', { dailyLimitMinor: RS(500) });
+    // spent today: 150 + 80 + 300 = 530 already
+    const r = await buy([{ itemId: ids.juice, qty: 1 }]);
+    expect(r.body.error).toBe('daily_limit');
+    expect(r.body.details).toEqual({ limitMinor: RS(500), spentMinor: RS(530) });
+  });
+
+  it('enforces balance', async () => {
+    await call('PUT', `/wallets/${ids.bilal}/controls`, 'parent', { dailyLimitMinor: null });
+    const r = await buy([{ itemId: ids.juice, qty: 6 }], { pin: '4321' });
+    expect(r.body.error).toBe('insufficient_balance');
+  });
+
+  it('parent can block a lost card instantly', async () => {
+    const children = await call('GET', '/me/children', 'parent');
+    const bilal = children.body.find((c: any) => c.id === ids.bilal);
+    const r = await call('POST', `/cards/${bilal.active_card_id}/revoke`, 'parent', { reason: 'lost on bus' });
+    expect(r.body.status).toBe('revoked');
+    expect((await buy([{ itemId: ids.juice, qty: 1 }])).body.error).toBe('card_revoked');
+    expect((await call('POST', `/cards/${bilal.active_card_id}/revoke`, 'otherParent', { reason: 'not mine' })).status).toBe(404);
+  });
+
+  it('offline sync records purchases that already happened and flags problems', async () => {
+    const r = await call('POST', '/pos/sync', 'canteen', {
+      purchases: [
+        { cardToken: ids.bilalToken, items: [{ itemId: ids.juice, qty: 1 }], clientTxnId: randomUUID(), occurredAt: new Date().toISOString() },
+        { cardToken: 'SC1.garbage', items: [{ itemId: ids.juice, qty: 1 }], clientTxnId: randomUUID(), occurredAt: new Date().toISOString() },
+      ],
+    });
+    expect(r.body.results[0]).toMatchObject({ ok: true, flags: ['revoked_card'] });
+    expect(r.body.results[1]).toMatchObject({ ok: false, error: 'card_invalid' });
+    const w = await call('GET', `/wallets/${ids.bilal}`, 'parent');
+    expect(w.body.balance_minor).toBe(RS(390));
+    expect(w.body.transactions[0]).toMatchObject({ offline: true, flagged: 'revoked_card' });
+  });
+});
