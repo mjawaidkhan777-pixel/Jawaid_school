@@ -15,6 +15,7 @@ import paymentRoutes from './routes/payments.js';
 import cardRoutes from './routes/cards.js';
 import walletRoutes from './routes/wallet.js';
 import scanRoutes from './routes/scan.js';
+import brandingRoutes from './routes/branding.js';
 import parentRoutes from './routes/parent.js';
 
 export type Role = 'admin' | 'accountant' | 'teacher' | 'parent' | 'canteen' | 'gate';
@@ -131,6 +132,7 @@ export async function buildApp(config: AppConfig, db: Db, opts: { logger?: boole
       await api.register(cardRoutes);
       await api.register(walletRoutes);
       await api.register(scanRoutes);
+      await api.register(brandingRoutes);
       await api.register(parentRoutes);
     },
     { prefix: '/api' },

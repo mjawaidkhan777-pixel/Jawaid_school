@@ -1,4 +1,17 @@
-const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const _months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 /// Formats minor units (paisa) as "Rs 1,500".
 String money(int minor) {
@@ -47,7 +60,12 @@ String whenLabel(DateTime t, {DateTime? now}) {
 
 String ordinal(int n) {
   if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
-  return switch (n % 10) { 1 => '${n}st', 2 => '${n}nd', 3 => '${n}rd', _ => '${n}th' };
+  return switch (n % 10) {
+    1 => '${n}st',
+    2 => '${n}nd',
+    3 => '${n}rd',
+    _ => '${n}th',
+  };
 }
 
 const scanText = {

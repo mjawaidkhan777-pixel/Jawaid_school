@@ -11,22 +11,46 @@ class FakeServer {
   bool cardBlocked = false;
   Map<String, dynamic>? lastControls;
 
-  List<http.Request> calls(String method, String path) =>
-      requests.where((r) => r.method == method && r.url.path == '/api$path').toList();
+  List<http.Request> calls(String method, String path) => requests
+      .where((r) => r.method == method && r.url.path == '/api$path')
+      .toList();
 
   late final MockClient client = MockClient((req) async {
     requests.add(req);
     final path = req.url.path.replaceFirst('/api', '');
-    final body = req.body.isEmpty ? <String, dynamic>{} : jsonDecode(req.body) as Map<String, dynamic>;
-    http.Response json(Object data, [int status = 200]) =>
-        http.Response(jsonEncode(data), status, headers: {'content-type': 'application/json; charset=utf-8'});
+    final body = req.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(req.body) as Map<String, dynamic>;
+    http.Response json(Object data, [int status = 200]) => http.Response(
+      jsonEncode(data),
+      status,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
 
     switch ((req.method, path)) {
       case ('GET', '/auth/config'):
-        return json({'schoolId': 'school-1', 'schoolName': 'Demo School'});
+        return json({
+          'schoolId': 'school-1',
+          'schoolName': 'Demo School',
+          'shortName': 'DS',
+          'motto': 'Learn and grow',
+          'brandColor': '#0B6E5F',
+          'phone': '+92 51 1234567',
+          'email': 'office@demo.school',
+          'address': 'Street 1, Islamabad',
+          'logoUrl': null,
+        });
       case ('POST', '/auth/login'):
-        if (body['password'] != 'Password123!') return json({'error': 'unauthorized', 'message': 'Invalid email or password'}, 401);
-        return json({'token': 'tok', 'user': {'id': 'u1', 'name': 'Imran Khan', 'role': role}});
+        if (body['password'] != 'Password123!') {
+          return json({
+            'error': 'unauthorized',
+            'message': 'Invalid email or password',
+          }, 401);
+        }
+        return json({
+          'token': 'tok',
+          'user': {'id': 'u1', 'name': 'Imran Khan', 'role': role},
+        });
       case ('GET', '/me/children'):
         return json([
           _child('c1', 'Ahmed', 'Grade 9', 'A-1001', 50000, scan: 'gate_in'),
@@ -37,35 +61,90 @@ class FakeServer {
           'outstandingMinor': paid ? 0 : 1850000,
           'nextDueDate': paid ? null : '2027-01-10',
           'invoices': [
-            _invoice('i1', 'c1', 'Ahmed Khan', 1, 1000000, 0, paid ? 'paid' : 'unpaid'),
-            _invoice('i2', 'c2', 'Sara Khan', 2, 850000, 150000, paid ? 'paid' : 'unpaid'),
+            _invoice(
+              'i1',
+              'c1',
+              'Ahmed Khan',
+              1,
+              1000000,
+              0,
+              paid ? 'paid' : 'unpaid',
+            ),
+            _invoice(
+              'i2',
+              'c2',
+              'Sara Khan',
+              2,
+              850000,
+              150000,
+              paid ? 'paid' : 'unpaid',
+            ),
           ],
         });
       case ('POST', '/me/payments'):
         return json({
-          'reference': 'BAT-ABCDEF123456', 'amountMinor': 1850000, 'checkoutUrl': 'https://pay.example/v/BAT-ABCDEF123456',
-          'demoPayments': true, 'invoices': [{'id': 'i1'}, {'id': 'i2'}],
+          'reference': 'BAT-ABCDEF123456',
+          'amountMinor': 1850000,
+          'checkoutUrl': 'https://pay.example/v/BAT-ABCDEF123456',
+          'demoPayments': true,
+          'invoices': [
+            {'id': 'i1'},
+            {'id': 'i2'},
+          ],
         }, 201);
       case ('POST', '/dev/simulate-payment'):
         paid = true;
         return json({'status': 'applied', 'kind': 'batch'}, 201);
       case ('GET', '/wallets/c2'):
         return json({
-          'balance_minor': 5000, 'daily_limit_minor': null, 'pin_threshold_minor': null, 'pin_set': false,
-          'blocked_categories': [], 'blocked_item_ids': [],
+          'balance_minor': 5000,
+          'daily_limit_minor': null,
+          'pin_threshold_minor': null,
+          'pin_set': false,
+          'blocked_categories': [],
+          'blocked_item_ids': [],
           'transactions': [
-            {'id': 't1', 'type': 'purchase', 'amount_minor': -8000, 'balance_after': 5000, 'items': [{'name': 'Juice', 'qty': 1}], 'offline': false, 'flagged': null, 'occurred_at': '2027-01-05T07:30:00Z'},
+            {
+              'id': 't1',
+              'type': 'purchase',
+              'amount_minor': -8000,
+              'balance_after': 5000,
+              'items': [
+                {'name': 'Juice', 'qty': 1},
+              ],
+              'offline': false,
+              'flagged': null,
+              'occurred_at': '2027-01-05T07:30:00Z',
+            },
           ],
         });
       case ('PUT', '/wallets/c2/controls'):
         lastControls = body;
-        return json({'balance_minor': 5000, 'pin_set': body['pin'] != null, 'blocked_categories': body['blockedCategories'], 'blocked_item_ids': [], 'transactions': []});
+        return json({
+          'balance_minor': 5000,
+          'pin_set': body['pin'] != null,
+          'blocked_categories': body['blockedCategories'],
+          'blocked_item_ids': [],
+          'transactions': [],
+        });
       case ('GET', '/students/c2/scans'):
         return json([]);
       case ('GET', '/me/canteen-items'):
         return json([
-          {'id': 'p1', 'name': 'Cola', 'category': 'soft_drinks', 'price_minor': 10000, 'allergens': []},
-          {'id': 'p2', 'name': 'Sandwich', 'category': 'meals', 'price_minor': 15000, 'allergens': []},
+          {
+            'id': 'p1',
+            'name': 'Cola',
+            'category': 'soft_drinks',
+            'price_minor': 10000,
+            'allergens': [],
+          },
+          {
+            'id': 'p2',
+            'name': 'Sandwich',
+            'category': 'meals',
+            'price_minor': 15000,
+            'allergens': [],
+          },
         ]);
       case ('POST', '/cards/card-c2/revoke'):
         cardBlocked = true;
@@ -73,19 +152,52 @@ class FakeServer {
       case ('GET', '/me/notifications'):
         return json([]);
     }
-    return json({'error': 'not_found', 'message': 'No fake for ${req.method} $path'}, 404);
+    return json({
+      'error': 'not_found',
+      'message': 'No fake for ${req.method} $path',
+    }, 404);
   });
 
-  Map<String, dynamic> _child(String id, String first, String cls, String adm, int balance, {String? scan}) => {
-        'id': id, 'first_name': first, 'last_name': 'Khan', 'admission_no': adm, 'class_name': cls, 'allergies': <String>[],
-        'wallet_balance_minor': balance, 'daily_limit_minor': null,
-        'active_card_id': (id == 'c2' && cardBlocked) ? null : 'card-$id',
-        'last_scan_kind': scan, 'last_scan_at': scan == null ? null : '2027-01-05T02:52:00Z',
-      };
+  Map<String, dynamic> _child(
+    String id,
+    String first,
+    String cls,
+    String adm,
+    int balance, {
+    String? scan,
+  }) => {
+    'id': id,
+    'first_name': first,
+    'last_name': 'Khan',
+    'admission_no': adm,
+    'class_name': cls,
+    'allergies': <String>[],
+    'wallet_balance_minor': balance,
+    'daily_limit_minor': null,
+    'active_card_id': (id == 'c2' && cardBlocked) ? null : 'card-$id',
+    'last_scan_kind': scan,
+    'last_scan_at': scan == null ? null : '2027-01-05T02:52:00Z',
+  };
 
-  Map<String, dynamic> _invoice(String id, String studentId, String name, int pos, int total, int discount, String status) => {
-        'id': id, 'voucher_no': '20270100000$pos', 'period': '2027-01-01', 'status': status, 'due_date': '2027-01-10',
-        'total_minor': total, 'paid_minor': status == 'paid' ? total : 0, 'sibling_position': pos,
-        'student_id': studentId, 'student_name': name, 'sibling_discount_minor': discount,
-      };
+  Map<String, dynamic> _invoice(
+    String id,
+    String studentId,
+    String name,
+    int pos,
+    int total,
+    int discount,
+    String status,
+  ) => {
+    'id': id,
+    'voucher_no': '20270100000$pos',
+    'period': '2027-01-01',
+    'status': status,
+    'due_date': '2027-01-10',
+    'total_minor': total,
+    'paid_minor': status == 'paid' ? total : 0,
+    'sibling_position': pos,
+    'student_id': studentId,
+    'student_name': name,
+    'sibling_discount_minor': discount,
+  };
 }

@@ -7,10 +7,15 @@ import '../api/models.dart';
 import '../app.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
+import '../ui/tokens.dart';
 
 /// Bottom sheet that completes a payment (pay-all or wallet top-up).
 /// Opens the gateway's checkout and waits for the server to confirm. Returns true when paid.
-Future<bool> showPaySheet(BuildContext context, PendingPayment payment, {required String title}) async {
+Future<bool> showPaySheet(
+  BuildContext context,
+  PendingPayment payment, {
+  required String title,
+}) async {
   final paid = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -44,7 +49,10 @@ class _PaySheetState extends State<_PaySheet> {
   Future<void> _openCheckout() async {
     final url = widget.payment.checkoutUrl;
     if (url == null) return;
-    final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    final ok = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
     if (!ok) {
       setState(() => _error = 'Could not open the payment page.');
       return;
@@ -57,7 +65,8 @@ class _PaySheetState extends State<_PaySheet> {
 
   Future<void> _check() async {
     try {
-      final status = await AppScope.of(context).repo.paymentStatus(widget.payment.reference);
+      final status = await AppScope.of(context).repo
+          .paymentStatus(widget.payment.reference);
       if (status == 'completed' && mounted) {
         _poll?.cancel();
         Navigator.pop(context, true);
@@ -88,52 +97,129 @@ class _PaySheetState extends State<_PaySheet> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFFF4F6F9), borderRadius: BorderRadius.circular(12)),
-            child: Column(children: [
-              Text(money(p.amountMinor), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
-              if (p.voucherCount != null) Text('${p.voucherCount} voucher${p.voucherCount == 1 ? '' : 's'}', style: const TextStyle(color: kMuted)),
-              const SizedBox(height: 8),
-              SelectableText('Reference ${p.reference}', style: const TextStyle(fontFamily: 'monospace', color: kMuted)),
-            ]),
-          ),
-          const SizedBox(height: 16),
-          if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: kBad)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              decoration: BoxDecoration(
+                color: tint(Theme.of(context).colorScheme.primary, 0.07),
+                borderRadius: BorderRadius.circular(Radii.tile),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    'Amount to pay',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    money(p.amountMinor),
+                    style: Theme.of(context).textTheme.displaySmall
+                        ?.copyWith(fontFeatures: tabular),
+                  ),
+                  if (p.voucherCount != null)
+                    Text(
+                      '${p.voucherCount} voucher${p.voucherCount == 1 ? '' : 's'}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  const SizedBox(height: 10),
+                  SelectableText(
+                    'Ref. ${p.reference}',
+                    style: const TextStyle(
+                      color: kMuted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 12),
-          ],
-          if (p.checkoutUrl != null) ...[
-            FilledButton.icon(
-              onPressed: _openCheckout,
-              icon: const Icon(Icons.lock_outline),
-              label: const Text('Pay with JazzCash, Easypaisa, Raast or card'),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.verified_user_rounded,
+                  size: 16,
+                  color: AppColors.success,
+                ),
+                SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Secure payment · receipt sent to your alerts',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            if (_waiting) ...[
-              const SizedBox(height: 14),
-              const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                SizedBox(width: 10),
-                Text('Waiting for the payment to be confirmed…'),
-              ]),
+            const SizedBox(height: 16),
+            if (_error != null) ...[
+              Text(_error!, style: const TextStyle(color: kBad)),
+              const SizedBox(height: 12),
             ],
-          ],
-          if (p.demoPayments) ...[
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _simulate,
-              icon: const Icon(Icons.science_outlined),
-              label: const Text('Demo: mark as paid'),
-            ),
+            if (p.checkoutUrl != null) ...[
+              FilledButton.icon(
+                onPressed: _openCheckout,
+                icon: const Icon(Icons.lock_rounded),
+                label: const Text('Pay now'),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'JazzCash · Easypaisa · Raast · bank card',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (_waiting) ...[
+                const SizedBox(height: 14),
+                const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 10),
+                    Text('Waiting for the payment to be confirmed…'),
+                  ],
+                ),
+              ],
+            ],
+            if (p.demoPayments) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _simulate,
+                icon: const Icon(Icons.science_outlined),
+                label: const Text('Demo: mark as paid'),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Demo mode only. Real payments go through the payment provider.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: kMuted, fontSize: 12),
+              ),
+            ],
             const SizedBox(height: 6),
-            const Text('Demo mode only. Real payments go through the payment provider.', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 12)),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Pay later'),
+            ),
           ],
-          const SizedBox(height: 6),
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Pay later')),
-        ]),
+        ),
       ),
     );
   }

@@ -4,77 +4,262 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../app.dart';
+import '../ui/kit.dart';
+import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'pay_sheet.dart';
 
+/// One fee voucher, laid out like a printed receipt.
 class VoucherScreen extends StatelessWidget {
-  const VoucherScreen({super.key, required this.invoiceId});
+  const VoucherScreen({
+    super.key,
+    required this.invoiceId,
+    this.color = AppColors.defaultBrand,
+  });
   final String invoiceId;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
+    final school = AppScope.of(context).session.school;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Fee voucher')),
       body: AsyncView<InvoiceDetail>(
         load: () => repo.invoice(invoiceId),
         builder: (context, v, reload) {
-          final saved = -v.lines.where((l) => l.isDiscount).fold<int>(0, (t, l) => t + l.amountMinor);
+          final saved = -v.lines
+              .where((l) => l.isDiscount)
+              .fold<int>(0, (t, l) => t + l.amountMinor);
           final open = v.outstandingMinor > 0 && v.status != 'void';
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 32),
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Text(monthLabel(v.period), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
-                      StatusChip(v.status),
-                    ]),
-                    const SizedBox(height: 4),
-                    Text('${v.studentName} · ${v.admissionNo}', style: const TextStyle(color: kMuted)),
-                    const SizedBox(height: 4),
-                    Text('Voucher ${v.voucherNo} · due ${dateLabel(v.dueDate)}', style: const TextStyle(color: kMuted)),
-                    const Divider(height: 28),
-                    for (final l in v.lines)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Expanded(child: Text(l.description, style: TextStyle(color: l.isDiscount ? kGood : null))),
-                          const SizedBox(width: 12),
-                          Text(money(l.amountMinor), style: TextStyle(color: l.isDiscount ? kGood : null, fontWeight: FontWeight.w500)),
-                        ]),
+              Surface(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // School strip
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                      decoration: BoxDecoration(
+                        color: tint(
+                          Theme.of(context).colorScheme.primary,
+                          0.07,
+                        ),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(Radii.card),
+                        ),
                       ),
-                    const Divider(height: 24),
-                    _row('Total', money(v.totalMinor), bold: true),
-                    if (v.paidMinor > 0) ...[
-                      _row('Paid', money(-v.paidMinor)),
-                      _row('Balance due', money(v.outstandingMinor), bold: true),
-                    ],
-                    if (saved > 0) ...[
-                      const SizedBox(height: 10),
-                      Text('You save ${money(saved)} this month', style: const TextStyle(color: kGood, fontWeight: FontWeight.w600)),
-                    ],
-                  ]),
+                      child: Row(
+                        children: [
+                          const SchoolLogo(size: 38),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  school?.name ?? '',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                                Text(
+                                  'Fee voucher ${v.voucherNo}',
+                                  style: text.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  monthLabel(v.period),
+                                  style: text.headlineSmall,
+                                ),
+                              ),
+                              StatusChip(v.status),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: LabelValue('Student', v.studentName),
+                              ),
+                              Expanded(
+                                child: LabelValue(
+                                  'Admission no.',
+                                  v.admissionNo,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: LabelValue(
+                                  'Due date',
+                                  dateLabel(v.dueDate),
+                                ),
+                              ),
+                              Expanded(
+                                child: LabelValue(
+                                  'Child',
+                                  v.siblingPosition == 1
+                                      ? 'Eldest'
+                                      : ordinal(v.siblingPosition),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const _Dashed(),
+                          for (final l in v.lines)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (l.isDiscount)
+                                    const Padding(
+                                      padding: EdgeInsets.only(
+                                        right: 8,
+                                        top: 1,
+                                      ),
+                                      child: Icon(
+                                        Icons.local_offer_rounded,
+                                        size: 16,
+                                        color: AppColors.success,
+                                      ),
+                                    ),
+                                  Expanded(
+                                    child: Text(
+                                      l.description,
+                                      style: TextStyle(
+                                        color: l.isDiscount
+                                            ? AppColors.success
+                                            : AppColors.ink2,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    money(l.amountMinor),
+                                    style: TextStyle(
+                                      color: l.isDiscount
+                                          ? AppColors.success
+                                          : AppColors.ink,
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: tabular,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const _Dashed(),
+                          _row(
+                            context,
+                            'Total',
+                            money(v.totalMinor),
+                            big: true,
+                          ),
+                          if (v.paidMinor > 0) ...[
+                            _row(context, 'Paid', money(-v.paidMinor)),
+                            _row(
+                              context,
+                              'Balance due',
+                              money(v.outstandingMinor),
+                              big: true,
+                            ),
+                          ],
+                          if (saved > 0) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.successSoft,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.savings_rounded,
+                                    color: AppColors.success,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'You save ${money(saved)} this month',
+                                    style: const TextStyle(
+                                      color: AppColors.success,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (open) ...[
-                const SizedBox(height: 16),
-                FilledButton(onPressed: () => _pay(context, v, reload), child: Text('Pay ${money(v.outstandingMinor)}')),
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(children: [
-                      _QrImage(load: () => repo.invoiceQr(v.id)),
-                      const SizedBox(width: 14),
-                      const Expanded(
-                        child: Text('Paying at a bank or from another phone? Scan this code, or quote the voucher number at the school accounts office.',
-                            style: TextStyle(color: kMuted, fontSize: 13)),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: () => _pay(context, v, reload),
+                  child: Text('Pay ${money(v.outstandingMinor)}'),
+                ),
+                const SizedBox(height: 18),
+                Surface(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.line, width: 1.5),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: _QrImage(load: () => repo.invoiceQr(v.id)),
                       ),
-                    ]),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Paying somewhere else?',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Show this code at the bank, scan it from another phone, or quote voucher ${v.voucherNo} at the school office.',
+                              style: text.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -85,19 +270,52 @@ class VoucherScreen extends StatelessWidget {
     );
   }
 
-  Widget _row(String label, String value, {bool bold = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [
-          Expanded(child: Text(label, style: TextStyle(fontWeight: bold ? FontWeight.w700 : null))),
-          Text(value, style: TextStyle(fontWeight: bold ? FontWeight.w700 : null)),
-        ]),
-      );
+  Widget _row(
+    BuildContext context,
+    String label,
+    String value, {
+    bool big = false,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontWeight: big ? FontWeight.w800 : FontWeight.w600,
+              color: AppColors.ink,
+              fontSize: big ? 17 : 14.5,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontWeight: big ? FontWeight.w800 : FontWeight.w600,
+            color: AppColors.ink,
+            fontSize: big ? 20 : 14.5,
+            fontFeatures: tabular,
+          ),
+        ),
+      ],
+    ),
+  );
 
-  Future<void> _pay(BuildContext context, InvoiceDetail v, Future<void> Function() reload) async {
+  Future<void> _pay(
+    BuildContext context,
+    InvoiceDetail v,
+    Future<void> Function() reload,
+  ) async {
     try {
-      final payment = await AppScope.of(context).repo.payAll(invoiceIds: [v.id]);
+      final payment = await AppScope.of(context).repo
+          .payAll(invoiceIds: [v.id]);
       if (!context.mounted) return;
-      final paid = await showPaySheet(context, payment, title: 'Pay ${monthLabel(v.period)} voucher');
+      final paid = await showPaySheet(
+        context,
+        payment,
+        title: 'Pay ${monthLabel(v.period)} voucher',
+      );
       if (paid && context.mounted) {
         showSnack(context, 'Payment received. Thank you!');
         await reload();
@@ -106,6 +324,29 @@ class VoucherScreen extends StatelessWidget {
       if (context.mounted) showSnack(context, errorText(e), error: true);
     }
   }
+}
+
+/// Receipt-style dashed separator.
+class _Dashed extends StatelessWidget {
+  const _Dashed();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: LayoutBuilder(
+      builder: (context, c) => Row(
+        children: List.generate(
+          (c.maxWidth / 9).floor(),
+          (_) => Container(
+            width: 5,
+            height: 1.5,
+            margin: const EdgeInsets.only(right: 4),
+            color: AppColors.line,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _QrImage extends StatefulWidget {
@@ -121,15 +362,23 @@ class _QrImageState extends State<_QrImage> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 110,
-        height: 110,
-        child: FutureBuilder<Uint8List>(
-          future: _future,
-          builder: (context, snap) {
-            if (snap.hasData) return Image.memory(snap.data!, filterQuality: FilterQuality.none, semanticLabel: 'Payment QR code');
-            if (snap.hasError) return const Icon(Icons.qr_code_2, size: 60, color: kMuted);
-            return const Center(child: CircularProgressIndicator(strokeWidth: 2));
-          },
-        ),
-      );
+    width: 104,
+    height: 104,
+    child: FutureBuilder<Uint8List>(
+      future: _future,
+      builder: (context, snap) {
+        if (snap.hasData) {
+          return Image.memory(
+            snap.data!,
+            filterQuality: FilterQuality.none,
+            semanticLabel: 'Payment QR code',
+          );
+        }
+        if (snap.hasError) {
+          return const Icon(Icons.qr_code_2, size: 60, color: AppColors.muted);
+        }
+        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      },
+    ),
+  );
 }

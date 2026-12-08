@@ -50,6 +50,12 @@ export async function notifyFamily(
   return res.rowCount ?? 0;
 }
 
+/** "2026-12-12" -> "12 Dec 2026" */
+export function formatDate(isoDate: string): string {
+  const d = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 export function formatMoney(minor: number, currency = 'PKR'): string {
   const symbol = currency === 'PKR' ? 'Rs' : currency;
   const major = minor / 100;

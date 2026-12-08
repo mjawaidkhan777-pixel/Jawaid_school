@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Db, Tx } from '../db/pool.js';
 import { withTx } from '../db/pool.js';
 import { notFound, badRequest } from '../lib/errors.js';
-import { audit, notifyFamily, formatMoney } from '../lib/events.js';
+import { audit, notifyFamily, formatMoney, formatDate } from '../lib/events.js';
 import {
   computeFamilyBill,
   DEFAULT_POLICY,
@@ -247,8 +247,8 @@ export async function generateInvoices(
           category: 'fees',
           title: `Fee vouchers for ${monthLabel}`,
           body:
-            `${createdForFamily} voucher(s) issued, total ${formatMoney(familyTotal, currency)}, due ${opts.dueDate}.` +
-            (saved > 0 ? ` Discounts applied: ${formatMoney(saved, currency)}.` : ''),
+            `${createdForFamily} ${createdForFamily === 1 ? 'voucher' : 'vouchers'} ready, total ${formatMoney(familyTotal, currency)}, due ${formatDate(opts.dueDate)}.` +
+            (saved > 0 ? ` Sibling discount saves you ${formatMoney(saved, currency)}.` : ''),
           data: { period: opts.period },
         });
       }

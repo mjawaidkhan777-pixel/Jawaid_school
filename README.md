@@ -74,6 +74,8 @@ All routes are under `/api`.
 | Billing | `GET /billing/preview`, `POST /billing/generate`, `GET /invoices`, `GET /invoices/:id`, `GET /invoices/:id/qr.png`, `POST /invoices/:id/void` |
 | Payments | `POST /payments/webhook/:provider`, `POST /payments/manual` |
 | Cards | `POST /students/:id/cards`, `POST /cards/:id/revoke`, `GET /cards/:id/qr.png`, `GET /cards/public-key`, `GET /cards/revoked` |
+| School branding | `GET /settings/school`, `PUT /settings/school` (name, short name, motto, brand colour, contact), `PUT /settings/school/logo`, `GET /schools/:id/logo` (public) |
+| Student photos | `PUT /students/:id/photo`, `DELETE /students/:id/photo`, `GET /students/:id/photo` |
 | Scans | `POST /scan`, `POST /scan/sync` (offline uploads), `GET /scanner/roster`, `GET /students/:id/scans` |
 | Wallet / POS | `GET /wallets/:id`, `PUT /wallets/:id/controls`, `POST /wallets/:id/topups`, `GET /pos/items`, `POST /pos/purchase`, `POST /pos/sync` |
 | Parent app | `GET /me/children`, `GET /me/invoices`, `POST /me/payments` (pay all), `GET /me/payments/:reference`, `GET /me/canteen-items`, `GET /me/notifications`, `POST /me/notifications/read`, `POST /me/devices`, `DELETE /me/devices/:token`, `POST /me/password` |

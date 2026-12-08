@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#11806F"/><stop offset="1" stop-color="#07463C"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F6D27A"/><stop offset="1" stop-color="#D4A23A"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="248" fill="#FFFFFF"/>
+  <circle cx="256" cy="256" r="236" fill="none" stroke="url(#gold)" stroke-width="10"/>
+  <!-- shield -->
+  <path d="M256 70 L398 118 V250 C398 346 336 410 256 444 C176 410 114 346 114 250 V118 Z" fill="url(#g)"/>
+  <path d="M256 92 L380 134 V250 C380 334 326 390 256 421 C186 390 132 334 132 250 V134 Z" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <!-- star -->
+  <path d="M256 128 l11 23 25 3 -18 17 5 25 -23 -12 -23 12 5 -25 -18 -17 25 -3z" fill="url(#gold)"/>
+  <!-- open book -->
+  <path d="M164 262 C200 244 234 246 252 262 V352 C232 338 200 336 164 352 Z" fill="#FFFFFF"/>
+  <path d="M348 262 C312 244 278 246 260 262 V352 C280 338 312 336 348 352 Z" fill="#FFFFFF"/>
+  <path d="M182 280 C206 270 226 271 238 279 M182 302 C206 292 226 293 238 301 M182 324 C206 314 226 315 238 323" stroke="#9CC9BF" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M330 280 C306 270 286 271 274 279 M330 302 C306 292 286 293 274 301 M330 324 C306 314 286 315 274 323" stroke="#9CC9BF" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- initials -->
+  <text x="256" y="236" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="46" font-weight="700" fill="#FFFFFF" letter-spacing="6">DIS</text>
+</svg>

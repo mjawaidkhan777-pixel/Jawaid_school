@@ -20,7 +20,8 @@ class SecureTokenStore implements TokenStore {
   @override
   Future<String?> read(String key) => _storage.read(key: key);
   @override
-  Future<void> write(String key, String value) => _storage.write(key: key, value: value);
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
   @override
   Future<void> delete(String key) => _storage.delete(key: key);
 }
@@ -46,18 +47,41 @@ class Session extends ChangeNotifier {
   SessionUser? user;
   bool restoring = true;
 
+  /// The school this app is set up for (name, logo, colour). Loaded before sign-in.
+  School? school;
+
   static const _tokenKey = 'token';
   static const _userKey = 'user';
 
   bool get signedIn => user != null && api.token != null;
 
+  /// Loads the school's branding; keeps the last known copy when offline.
+  Future<void> loadSchool() async {
+    try {
+      final j = await api.get('/auth/config') as Map<String, dynamic>;
+      if (j['schoolId'] != null) {
+        school = School.fromJson(j);
+        await store.write('school', jsonEncode(school!.toJson()));
+      }
+    } catch (_) {
+      final cached = await store.read('school');
+      if (cached != null) {
+        school = School.fromJson(jsonDecode(cached) as Map<String, dynamic>);
+      }
+    }
+    notifyListeners();
+  }
+
   Future<void> restore() async {
+    await loadSchool();
     try {
       final token = await store.read(_tokenKey);
       final rawUser = await store.read(_userKey);
       if (token != null && rawUser != null) {
         api.token = token;
-        user = SessionUser.fromJson(jsonDecode(rawUser) as Map<String, dynamic>);
+        user = SessionUser.fromJson(
+          jsonDecode(rawUser) as Map<String, dynamic>,
+        );
       }
     } catch (_) {
       // Corrupt storage: start signed out.
@@ -68,15 +92,27 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> signIn(String email, String password) async {
-    final config = await api.get('/auth/config') as Map<String, dynamic>;
-    final schoolId = config['schoolId'] as String?;
+    if (school == null) await loadSchool();
+    final schoolId = school?.id;
     if (schoolId == null) {
-      throw ApiException(0, 'school', 'This app is not set up for a school yet. Please contact the school office.');
+      throw ApiException(
+        0,
+        'school',
+        'This app is not set up for a school yet. Please contact the school office.',
+      );
     }
-    final res = await api.post('/auth/login', {'schoolId': schoolId, 'email': email.trim(), 'password': password}) as Map<String, dynamic>;
+    final res = await api.post('/auth/login', {
+      'schoolId': schoolId,
+      'email': email.trim(),
+      'password': password,
+    }) as Map<String, dynamic>;
     final u = SessionUser.fromJson(res['user'] as Map<String, dynamic>);
     if (u.role != 'parent') {
-      throw ApiException(403, 'role', 'This app is for parents. Staff should use the school admin portal.');
+      throw ApiException(
+        403,
+        'role',
+        'This app is for parents. Staff should use the school admin portal.',
+      );
     }
     api.token = res['token'] as String;
     user = u;

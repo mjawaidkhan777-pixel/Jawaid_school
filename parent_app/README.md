@@ -2,9 +2,22 @@
 
 The parents' app for the school platform. One codebase for Android, iOS and the web.
 
-| Home | Fees | Pay all | Child & wallet | Wallet controls | Alerts |
-|---|---|---|---|---|---|
-| ![](../docs/screenshots/parent-app/1-home.png) | ![](../docs/screenshots/parent-app/2-fees.png) | ![](../docs/screenshots/parent-app/3-pay-all.png) | ![](../docs/screenshots/parent-app/4-child-wallet.png) | ![](../docs/screenshots/parent-app/5-wallet-controls.png) | ![](../docs/screenshots/parent-app/6-alerts.png) |
+| Sign in | Home | Child | Fees | Voucher |
+|---|---|---|---|---|
+| ![](../docs/screenshots/parent-app/01-login.png) | ![](../docs/screenshots/parent-app/02-home.png) | ![](../docs/screenshots/parent-app/04-child.png) | ![](../docs/screenshots/parent-app/07-fees.png) | ![](../docs/screenshots/parent-app/08-voucher.png) |
+
+| Attendance | Student card | Alerts | Account |
+|---|---|---|---|
+| ![](../docs/screenshots/parent-app/05-child-attendance.png) | ![](../docs/screenshots/parent-app/06-child-card.png) | ![](../docs/screenshots/parent-app/09-alerts.png) | ![](../docs/screenshots/parent-app/10-account.png) |
+
+## Design
+
+- **The school's own look.** The school's name, logo, motto and brand colour come from the server (`GET /api/auth/config`), so each school sees its own app. The colour is set in the admin settings; there is nothing to change in the app. It is cached, so the app still shows the right branding offline.
+- **Each child has a colour** (by birth order: indigo, pink, amber, …), used for their avatar, their page header and their vouchers. Parents with several children can tell them apart at a glance.
+- **Answer first.** Home shows what a parent checks every day: fees due (with the due date and sibling savings) and where each child is right now ("In school since 7:45", "On the bus"). Everything else is one tap away.
+- **Few, big, plain actions.** Four tabs; buttons say what they do ("Pay Rs 29,500", "Block lost card"); preset top-up amounts; dangerous actions ask first.
+- **Readable.** Plus Jakarta Sans (bundled, OFL), money in tabular figures, soft cards on a light background. Layouts are tested at 130% phone text size.
+- Design tokens live in `lib/ui/` (`tokens.dart`, `theme.dart`, `kit.dart`).
 
 ## What parents can do
 
@@ -14,7 +27,7 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 - **Wallet controls:** daily limit, PIN above an amount, block whole categories (e.g. soft drinks) or single items; shows allergy protection
 - **Lost card:** block it instantly; it stops working at the gate, bus and canteen
 - **Alerts:** attendance, purchases, vouchers and payments
-- **Account:** change password, sign out
+- **Account:** call or email the school office, change password, sign out
 
 Security: the login token is kept in the phone's secure storage (Android Keystore / iOS Keychain); staff accounts are refused; signing out clears it.
 

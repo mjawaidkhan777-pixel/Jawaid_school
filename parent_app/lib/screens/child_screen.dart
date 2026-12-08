@@ -1,10 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../app.dart';
+import '../ui/kit.dart';
+import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
-import 'pay_sheet.dart';
+import 'flows.dart';
 import 'wallet_controls_screen.dart';
 
 class _ChildData {
@@ -14,157 +17,399 @@ class _ChildData {
   final List<ScanEvent> scans;
 }
 
+/// Everything about one child: today, canteen wallet, attendance, ID card.
 class ChildScreen extends StatelessWidget {
-  const ChildScreen({super.key, required this.childId, required this.name});
+  const ChildScreen({
+    super.key,
+    required this.childId,
+    required this.name,
+    this.color = AppColors.defaultBrand,
+  });
   final String childId;
   final String name;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
-    return Scaffold(
-      appBar: AppBar(title: Text(name)),
-      body: AsyncView<_ChildData>(
-        load: () async {
-          final results = await Future.wait([repo.children(), repo.wallet(childId), repo.scans(childId)]);
-          final child = (results[0] as List<Child>).firstWhere((c) => c.id == childId);
-          return _ChildData(child, results[1] as Wallet, results[2] as List<ScanEvent>);
-        },
-        builder: (context, d, reload) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            _WalletCard(child: d.child, wallet: d.wallet, onChanged: reload),
-            const SectionTitle('Recent purchases and top-ups'),
-            _Transactions(wallet: d.wallet),
-            const SectionTitle('Attendance'),
-            _Attendance(scans: d.scans),
-            const SectionTitle('ID card'),
-            _CardSection(child: d.child, onChanged: reload),
-          ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: AsyncView<_ChildData>(
+          load: () async {
+            final results = await Future.wait([
+              repo.children(),
+              repo.wallet(childId),
+              repo.scans(childId),
+            ]);
+            final child = (results[0] as List<Child>).firstWhere(
+              (c) => c.id == childId,
+            );
+            return _ChildData(
+              child,
+              results[1] as Wallet,
+              results[2] as List<ScanEvent>,
+            );
+          },
+          builder: (context, d, reload) => ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              _Header(
+                child: d.child,
+                wallet: d.wallet,
+                color: color,
+                onChanged: reload,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Gap.page, 0, Gap.page, 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SectionHeader('Attendance'),
+                    _Timeline(scans: d.scans),
+                    const SectionHeader('Canteen activity'),
+                    _Transactions(wallet: d.wallet),
+                    const SectionHeader('Student card'),
+                    _CardSection(
+                      child: d.child,
+                      color: color,
+                      onChanged: reload,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.child,
+    required this.wallet,
+    required this.color,
+    required this.onChanged,
+  });
+  final Child child;
+  final Wallet wallet;
+  final Color color;
+  final Future<void> Function() onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final s = todayStatus(child);
+    final text = Theme.of(context).textTheme;
+    return Stack(
+      children: [
+        Container(
+          height: top + 250,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [shade(color, 0.04), shade(color, -0.16)],
+            ),
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(32),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(Gap.page, top + 6, Gap.page, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: IconButton(
+                  tooltip: 'Back',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.16),
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  KidAvatar(
+                    initials: child.initials,
+                    color: shade(color, -0.05),
+                    photoPath: child.photoPath,
+                    size: 76,
+                    ring: true,
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          child.name,
+                          style: text.headlineSmall?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${child.className ?? ''} · ${child.admissionNo}',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Pill(s.label, icon: s.icon, onDark: true),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              _WalletCard(child: child, wallet: wallet, onChanged: onChanged),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _WalletCard extends StatelessWidget {
-  const _WalletCard({required this.child, required this.wallet, required this.onChanged});
+  const _WalletCard({
+    required this.child,
+    required this.wallet,
+    required this.onChanged,
+  });
   final Child child;
   final Wallet wallet;
   final Future<void> Function() onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final rules = <String>[
-      if (wallet.dailyLimitMinor != null) 'Daily limit ${money(wallet.dailyLimitMinor!)}',
-      if (wallet.pinSet && wallet.pinThresholdMinor != null) 'PIN above ${money(wallet.pinThresholdMinor!)}',
-      if (wallet.blockedCategories.isNotEmpty || wallet.blockedItemIds.isNotEmpty)
-        '${wallet.blockedCategories.length + wallet.blockedItemIds.length} blocked',
-      if (child.allergies.isNotEmpty) 'Allergy: ${child.allergies.join(', ')}',
+    final text = Theme.of(context).textTheme;
+    final low = wallet.balanceMinor < 10000;
+    final rules = <(IconData, String)>[
+      if (wallet.dailyLimitMinor != null)
+        (Icons.speed_rounded, '${money(wallet.dailyLimitMinor!)} a day'),
+      if (wallet.pinSet && wallet.pinThresholdMinor != null)
+        (Icons.pin_rounded, 'PIN over ${money(wallet.pinThresholdMinor!)}'),
+      if (wallet.blockedCategories.isNotEmpty ||
+          wallet.blockedItemIds.isNotEmpty)
+        (
+          Icons.block_rounded,
+          '${wallet.blockedCategories.length + wallet.blockedItemIds.length} blocked',
+        ),
+      if (child.allergies.isNotEmpty)
+        (
+          Icons.health_and_safety_rounded,
+          'Allergy: ${child.allergies.join(', ')}',
+        ),
     ];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            ChildAvatar(initials: child.initials, size: 48),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Canteen wallet', style: TextStyle(color: kMuted)),
-                Text(money(wallet.balanceMinor), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ]),
+    return Surface(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text('Canteen balance', style: text.labelMedium),
+              const SizedBox(width: 8),
+              if (low)
+                const Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Pill(
+                      'Running low',
+                      tone: Tone.warning,
+                      icon: Icons.trending_down_rounded,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            money(wallet.balanceMinor),
+            style: text.displaySmall?.copyWith(fontFeatures: tabular),
+          ),
           if (rules.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final r in rules) Chip(label: Text(r, style: const TextStyle(fontSize: 12)), visualDensity: VisualDensity.compact),
-            ]),
-          ],
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(child: FilledButton.icon(onPressed: () => _topUp(context), icon: const Icon(Icons.add), label: const Text('Top up'))),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WalletControlsScreen(child: child, wallet: wallet)));
-                  await onChanged();
-                },
-                icon: const Icon(Icons.tune),
-                label: const Text('Controls'),
-              ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (icon, label) in rules)
+                  Pill(
+                    label,
+                    icon: icon,
+                    tone: icon == Icons.health_and_safety_rounded
+                        ? Tone.danger
+                        : Tone.neutral,
+                  ),
+              ],
             ),
-          ]),
-        ]),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    if (await topUpFlow(context, child)) await onChanged();
+                  },
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Top up'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            WalletControlsScreen(child: child, wallet: wallet),
+                      ),
+                    );
+                    await onChanged();
+                  },
+                  icon: const Icon(Icons.tune_rounded),
+                  label: const Text('Rules'),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
-
-  Future<void> _topUp(BuildContext context) async {
-    final amount = await showModalBottomSheet<int>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const _TopUpAmount());
-    if (amount == null || !context.mounted) return;
-    try {
-      final payment = await AppScope.of(context).repo.startTopup(child.id, amount);
-      if (!context.mounted) return;
-      final paid = await showPaySheet(context, payment, title: 'Top up ${child.firstName}\'s wallet');
-      if (paid && context.mounted) {
-        showSnack(context, '${money(amount)} added to ${child.firstName}\'s wallet.');
-        await onChanged();
-      }
-    } catch (e) {
-      if (context.mounted) showSnack(context, errorText(e), error: true);
-    }
-  }
 }
 
-class _TopUpAmount extends StatefulWidget {
-  const _TopUpAmount();
+/// Gate and bus scans as a timeline, grouped by day.
+class _Timeline extends StatelessWidget {
+  const _Timeline({required this.scans});
+  final List<ScanEvent> scans;
+
+  static ({IconData icon, Color color}) _style(String kind) => switch (kind) {
+    'gate_in' => (icon: Icons.login_rounded, color: AppColors.success),
+    'gate_out' => (icon: Icons.logout_rounded, color: AppColors.info),
+    'bus_board' || 'bus_alight' => (
+      icon: Icons.directions_bus_rounded,
+      color: AppColors.warning,
+    ),
+    _ => (icon: Icons.place_rounded, color: AppColors.muted),
+  };
 
   @override
-  State<_TopUpAmount> createState() => _TopUpAmountState();
-}
-
-class _TopUpAmountState extends State<_TopUpAmount> {
-  final _ctrl = TextEditingController();
-  String? _error;
-  static const _presets = [50000, 100000, 200000, 500000]; // Rs 500, 1,000, 2,000, 5,000
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  void _submit(int? minor) {
-    if (minor == null || minor < 10000 || minor > 10000000) {
-      setState(() => _error = 'Enter an amount between Rs 100 and Rs 100,000');
-      return;
-    }
-    Navigator.pop(context, minor);
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Top-up amount', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 14),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final p in _presets) ActionChip(label: Text(money(p)), onPressed: () => _submit(p)),
-          ]),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _ctrl,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: 'Other amount (Rs)', errorText: _error),
-            onSubmitted: (v) => _submit(parseRupees(v)),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(onPressed: () => _submit(parseRupees(_ctrl.text)), child: const Text('Continue')),
-        ]),
+  Widget build(BuildContext context) {
+    if (scans.isEmpty) {
+      return const Surface(
+        child: EmptyState(
+          icon: Icons.event_available_rounded,
+          title: 'No scans yet',
+          message: 'Each time the card is scanned at the gate or on the bus, it shows here.',
+        ),
       );
+    }
+    final groups = <String, List<ScanEvent>>{};
+    for (final s in scans.take(30)) {
+      final w = whenLabel(s.scannedAt);
+      final day = w.startsWith('Today')
+          ? 'Today'
+          : (w.startsWith('Yesterday')
+                ? 'Yesterday'
+                : dateLabel(s.scannedAt.toIso8601String()));
+      groups.putIfAbsent(day, () => []).add(s);
+    }
+    return Surface(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final g in groups.entries) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                g.key.toUpperCase(),
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ),
+            for (final (i, s) in g.value.indexed)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: 36,
+                      child: Column(
+                        children: [
+                          IconBadge(
+                            _style(s.kind).icon,
+                            color: _style(s.kind).color,
+                            size: 34,
+                          ),
+                          if (i < g.value.length - 1)
+                            Expanded(
+                              child: Container(width: 2, color: AppColors.line),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6, bottom: 14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    scanText[s.kind] ?? s.kind,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.ink,
+                                    ),
+                                  ),
+                                  if (s.location != null)
+                                    Text(
+                                      s.location!,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              timeLabel(s.scannedAt),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink2,
+                                fontFeatures: tabular,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _Transactions extends StatelessWidget {
@@ -175,113 +420,235 @@ class _Transactions extends StatelessWidget {
   Widget build(BuildContext context) {
     final txns = wallet.transactions.take(15).toList();
     if (txns.isEmpty) {
-      return const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('No purchases yet.', style: TextStyle(color: kMuted))));
+      return const Surface(
+        child: EmptyState(
+          icon: Icons.restaurant_rounded,
+          title: 'Nothing bought yet',
+          message: 'Purchases and top-ups will show here.',
+        ),
+      );
     }
-    return Card(
-      child: Column(children: [
-        for (final (i, t) in txns.indexed) ...[
-          if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-          ListTile(
-            leading: Icon(
-              t.type == 'topup' ? Icons.add_circle_outline : (t.flagged != null ? Icons.warning_amber_rounded : Icons.restaurant),
-              color: t.type == 'topup' ? kGood : (t.flagged != null ? kWarn : kMuted),
+    return Surface(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        children: [
+          for (final (i, t) in txns.indexed) ...[
+            if (i > 0) const Divider(indent: 72, endIndent: 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Row(
+                children: [
+                  IconBadge(
+                    t.type == 'topup'
+                        ? Icons.south_west_rounded
+                        : (t.flagged != null
+                              ? Icons.warning_amber_rounded
+                              : Icons.restaurant_rounded),
+                    color: t.type == 'topup'
+                        ? AppColors.success
+                        : (t.flagged != null
+                              ? AppColors.warning
+                              : const Color(0xFF64748B)),
+                    size: 42,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        Text(
+                          [
+                            whenLabel(t.occurredAt),
+                            if (t.offline) 'offline sale',
+                            if (t.flagged != null)
+                              'needs checking: ${t.flagged!.replaceAll('_', ' ')}',
+                          ].join(' · '),
+                          style: TextStyle(
+                            color: t.flagged != null
+                                ? AppColors.warning
+                                : AppColors.muted,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    t.amountMinor > 0
+                        ? '+${money(t.amountMinor)}'
+                        : money(t.amountMinor),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: t.amountMinor > 0
+                          ? AppColors.success
+                          : AppColors.ink,
+                      fontFeatures: tabular,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            title: Text(t.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              [whenLabel(t.occurredAt), if (t.offline) 'offline sale', if (t.flagged != null) 'flagged: ${t.flagged!.replaceAll('_', ' ')}'].join(' · '),
-              style: TextStyle(color: t.flagged != null ? kWarn : kMuted, fontSize: 12.5),
-            ),
-            trailing: Text(
-              t.amountMinor > 0 ? '+${money(t.amountMinor)}' : money(t.amountMinor),
-              style: TextStyle(fontWeight: FontWeight.w600, color: t.amountMinor > 0 ? kGood : null),
-            ),
-          ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
 
-class _Attendance extends StatelessWidget {
-  const _Attendance({required this.scans});
-  final List<ScanEvent> scans;
-
-  @override
-  Widget build(BuildContext context) {
-    if (scans.isEmpty) {
-      return const Card(child: Padding(padding: EdgeInsets.all(18), child: Text('No gate or bus scans yet.', style: TextStyle(color: kMuted))));
-    }
-    return Card(
-      child: Column(children: [
-        for (final (i, s) in scans.take(10).indexed) ...[
-          if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-          ListTile(
-            dense: true,
-            leading: Icon(s.kind.startsWith('bus') ? Icons.directions_bus_outlined : Icons.door_front_door_outlined, color: kMuted),
-            title: Text(scanText[s.kind] ?? s.kind),
-            subtitle: s.location != null ? Text(s.location!) : null,
-            trailing: Text(whenLabel(s.scannedAt), style: const TextStyle(color: kMuted, fontSize: 12.5)),
-          ),
-        ],
-      ]),
-    );
-  }
-}
-
+/// A small picture of the child's ID card, with "Block lost card".
 class _CardSection extends StatelessWidget {
-  const _CardSection({required this.child, required this.onChanged});
+  const _CardSection({
+    required this.child,
+    required this.color,
+    required this.onChanged,
+  });
   final Child child;
+  final Color color;
   final Future<void> Function() onChanged;
 
   @override
   Widget build(BuildContext context) {
     final active = child.activeCardId != null;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(active ? Icons.badge_outlined : Icons.credit_card_off, color: active ? kGood : kBad),
-            const SizedBox(width: 10),
-            Expanded(child: Text(active ? 'Card is active' : 'No active card', style: const TextStyle(fontWeight: FontWeight.w600))),
-          ]),
-          const SizedBox(height: 6),
+    final school = AppScope.of(context).session.school;
+    final brand = Theme.of(context).colorScheme.primary;
+    return Surface(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1.586, // real ID card shape
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: active
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [shade(brand, 0.06), shade(brand, -0.14)],
+                      )
+                    : const LinearGradient(
+                        colors: [Color(0xFF94A3B8), Color(0xFF64748B)],
+                      ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -30,
+                    bottom: -50,
+                    child: Container(
+                      width: 160,
+                      height: 160,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.07),
+                      ),
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const SchoolLogo(size: 30, onDark: true),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              school?.name ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                          Pill(active ? 'ACTIVE' : 'BLOCKED', onDark: true),
+                        ],
+                      ),
+                      const Spacer(),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          KidAvatar(
+                            initials: child.initials,
+                            color: color,
+                            photoPath: child.photoPath,
+                            size: 54,
+                            ring: true,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  child.name,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 17,
+                                  ),
+                                ),
+                                Text(
+                                  '${child.className ?? ''} · ${child.admissionNo}',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.8),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.qr_code_2_rounded,
+                            color: Colors.white.withValues(alpha: 0.9),
+                            size: 40,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
           Text(
             active
-                ? 'Used at the school gate, on the bus and to pay in the canteen. If it is lost or stolen, block it straight away.'
-                : 'The school office can print a new card.',
-            style: const TextStyle(color: kMuted),
+                ? 'Used at the gate, on the bus and to pay in the canteen. If it is lost, block it straight away.'
+                : 'This card is blocked. The school office can print a new one.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           if (active) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: kBad, side: const BorderSide(color: kBad)),
-              onPressed: () => _block(context),
-              icon: const Icon(Icons.block),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.danger,
+                side: const BorderSide(color: Color(0xFFFECACA), width: 1.5),
+              ),
+              onPressed: () async {
+                if (await blockCardFlow(context, child)) await onChanged();
+              },
+              icon: const Icon(Icons.block_rounded),
               label: const Text('Block lost card'),
             ),
           ],
-        ]),
+        ],
       ),
     );
-  }
-
-  Future<void> _block(BuildContext context) async {
-    final ok = await confirm(
-      context,
-      title: 'Block ${child.firstName}\'s card?',
-      message: 'The card will stop working immediately at the gate, on the bus and in the canteen. '
-          'The school office will need to print a new card.',
-      action: 'Block card',
-      destructive: true,
-    );
-    if (!ok || !context.mounted) return;
-    try {
-      await AppScope.of(context).repo.blockCard(child.activeCardId!, 'reported lost by parent');
-      if (context.mounted) showSnack(context, 'Card blocked. Please ask the school office for a new one.');
-      await onChanged();
-    } catch (e) {
-      if (context.mounted) showSnack(context, errorText(e), error: true);
-    }
   }
 }

@@ -3,6 +3,7 @@
  * (the sibling-discount example). Run: npm run seed
  */
 import 'dotenv/config';
+import { readFile } from 'node:fs/promises';
 import { createPool, withTx } from './pool.js';
 import { migrate } from './migrate.js';
 import { hashSecret } from '../lib/password.js';
@@ -14,7 +15,10 @@ await migrate(db);
 
 const out = await withTx(db, async (tx) => {
   const school = (await tx.query<{ id: string }>(
-    `INSERT INTO schools (name) VALUES ('Demo International School') RETURNING id`,
+    `INSERT INTO schools (name, short_name, motto, brand_color, phone, email, address, logo, logo_type, logo_updated_at)
+     VALUES ('Demo International School', 'DIS', 'Knowledge · Character · Service', '#0B6E5F', '+92 51 1234567',
+             'office@demo.school', 'Street 1, Islamabad', $1, 'image/png', now()) RETURNING id`,
+    [await readFile(new URL('./demo-logo.png', import.meta.url))],
   )).rows[0].id;
 
   const pw = await hashSecret(DEMO_PASSWORD);

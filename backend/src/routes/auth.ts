@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { branding, SCHOOL_COLUMNS } from './branding.js';
 import { verifySecret } from '../lib/password.js';
 import { unauthorized } from '../lib/errors.js';
 import type { Role } from '../app.js';
@@ -33,9 +34,9 @@ export default async function authRoutes(app: FastifyInstance) {
   app.get('/auth/config', async () => {
     const preset = process.env.DEFAULT_SCHOOL_ID;
     const { rows } = preset
-      ? await app.db.query<{ id: string; name: string }>('SELECT id, name FROM schools WHERE id = $1', [preset])
-      : await app.db.query<{ id: string; name: string }>('SELECT id, name FROM schools ORDER BY created_at LIMIT 2');
-    return rows.length === 1 ? { schoolId: rows[0].id, schoolName: rows[0].name } : { schoolId: null, schoolName: null };
+      ? await app.db.query(`SELECT ${SCHOOL_COLUMNS} FROM schools WHERE id = $1`, [preset])
+      : await app.db.query(`SELECT ${SCHOOL_COLUMNS} FROM schools ORDER BY created_at LIMIT 2`);
+    return rows.length === 1 ? branding(rows[0]) : { schoolId: null, schoolName: null };
   });
 
   app.get('/auth/me', { preHandler: app.requireRole() }, async (req) => {

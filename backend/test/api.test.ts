@@ -329,6 +329,40 @@ describe('staff scanner app', () => {
   });
 });
 
+describe('school branding and student photos', () => {
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+  it('admin sets name, motto, colour and logo; the login screen gets them', async () => {
+    const r = await call('PUT', '/settings/school', 'admin', { name: 'Test School', shortName: 'TS', motto: 'Learn and lead', brandColor: '#1D4ED8', phone: '+92 300 0000000', email: '' });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ motto: 'Learn and lead', brandColor: '#1D4ED8', email: null, logoUrl: null });
+    expect((await call('PUT', '/settings/school', 'admin', { name: 'Test School', brandColor: 'blue' })).status).toBe(400);
+    expect((await call('PUT', '/settings/school', 'parent', { name: 'X School', brandColor: '#000000' })).status).toBe(403);
+
+    expect((await call('PUT', '/settings/school/logo', 'admin', { dataBase64: Buffer.from('<svg>not allowed</svg>').toString('base64') })).body.error).toBe('image_type');
+    const logo = await call('PUT', '/settings/school/logo', 'admin', { dataBase64: PNG });
+    expect(logo.body.logoUrl).toMatch(/^\/schools\/.+\/logo\?v=\d+$/);
+
+    const cfg = await call('GET', '/auth/config');
+    expect(cfg.body).toMatchObject({ schoolId, schoolName: 'Test School', motto: 'Learn and lead', brandColor: '#1D4ED8' });
+    const img = await call('GET', cfg.body.logoUrl);
+    expect(img.raw.headers['content-type']).toBe('image/png');
+  });
+
+  it('student photo: admin uploads, own parent and staff can see it, other parents cannot', async () => {
+    const up = await call('PUT', `/students/${ids.ahmed}/photo`, 'admin', { dataBase64: PNG });
+    expect(up.status).toBe(200);
+    const kids = await call('GET', '/me/children', 'parent');
+    const url = kids.body.find((c: any) => c.id === ids.ahmed).photo_url;
+    expect(url).toBe(up.body.photoUrl);
+    expect((await call('GET', url, 'parent')).raw.headers['content-type']).toBe('image/png');
+    expect((await call('GET', url, 'gate')).status).toBe(200);
+    expect((await call('GET', url, 'otherParent')).status).toBe(404);
+    expect((await call('GET', url)).status).toBe(401);
+    expect((await call('PUT', `/students/${ids.ahmed}/photo`, 'parent', { dataBase64: PNG })).status).toBe(403);
+  });
+});
+
 describe('wallet and canteen', () => {
   const item = async (name: string, category: string, rs: number, allergens: string[] = []) =>
     (await call('POST', '/pos/items', 'admin', { name, category, priceMinor: RS(rs), allergens })).body.id;
@@ -447,7 +481,7 @@ describe('wallet and canteen', () => {
 describe('portal endpoints', () => {
   it('login config pre-fills the only school', async () => {
     const r = await call('GET', '/auth/config');
-    expect(r.body).toEqual({ schoolId, schoolName: 'Test School' });
+    expect(r.body).toMatchObject({ schoolId, schoolName: 'Test School', brandColor: '#1D4ED8' });
   });
 
   it('family list searches by guardian, CNIC and child name', async () => {

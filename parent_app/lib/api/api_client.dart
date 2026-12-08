@@ -6,7 +6,10 @@ import 'package:http/http.dart' as http;
 /// API base URL. Override per build:
 ///   flutter run --dart-define=API_BASE_URL=https://school.example.pk/api
 /// Android emulator talking to a backend on the same PC: http://10.0.2.2:3000/api
-const String kApiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:3000/api');
+const String kApiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://localhost:3000/api',
+);
 
 class ApiException implements Exception {
   ApiException(this.status, this.code, this.message, [this.details]);
@@ -25,8 +28,8 @@ class ApiException implements Exception {
 /// so the app can return to the login screen.
 class ApiClient {
   ApiClient({http.Client? httpClient, String? baseUrl})
-      : _http = httpClient ?? http.Client(),
-        baseUrl = baseUrl ?? kApiBaseUrl;
+    : _http = httpClient ?? http.Client(),
+      baseUrl = baseUrl ?? kApiBaseUrl;
 
   final http.Client _http;
   final String baseUrl;
@@ -38,35 +41,48 @@ class ApiClient {
       for (final e in (query ?? const {}).entries)
         if (e.value != null && e.value!.isNotEmpty) e.key: e.value!,
     };
-    return Uri.parse('$baseUrl$path').replace(queryParameters: q.isEmpty ? null : q);
+    return Uri.parse('$baseUrl$path')
+        .replace(queryParameters: q.isEmpty ? null : q);
   }
 
   Map<String, String> get _headers => {
-        'accept': 'application/json',
-        if (token != null) 'authorization': 'Bearer $token',
-      };
+    'accept': 'application/json',
+    if (token != null) 'authorization': 'Bearer $token',
+  };
 
   Future<dynamic> get(String path, {Map<String, String?>? query}) =>
       _send(() => _http.get(_uri(path, query), headers: _headers));
 
-  Future<dynamic> post(String path, [Object? body]) => _send(() => _http.post(
-        _uri(path),
-        headers: {..._headers, 'content-type': 'application/json'},
-        body: jsonEncode(body ?? const {}),
-      ));
+  Future<dynamic> post(String path, [Object? body]) => _send(
+    () => _http.post(
+      _uri(path),
+      headers: {..._headers, 'content-type': 'application/json'},
+      body: jsonEncode(body ?? const {}),
+    ),
+  );
 
-  Future<dynamic> put(String path, Object body) => _send(() => _http.put(
-        _uri(path),
-        headers: {..._headers, 'content-type': 'application/json'},
-        body: jsonEncode(body),
-      ));
+  Future<dynamic> put(String path, Object body) => _send(
+    () => _http.put(
+      _uri(path),
+      headers: {..._headers, 'content-type': 'application/json'},
+      body: jsonEncode(body),
+    ),
+  );
 
-  Future<dynamic> delete(String path) => _send(() => _http.delete(_uri(path), headers: _headers));
+  Future<dynamic> delete(String path) =>
+      _send(() => _http.delete(_uri(path), headers: _headers));
 
   /// Authenticated image download (QR codes). Works on web, where image headers are not supported.
   Future<Uint8List> bytes(String path) async {
-    final res = await _guard(() => _http.get(_uri(path), headers: {if (token != null) 'authorization': 'Bearer $token'}));
-    if (res.statusCode >= 400) throw ApiException(res.statusCode, 'image', 'Could not load image');
+    final res = await _guard(
+      () => _http.get(
+        _uri(path),
+        headers: {if (token != null) 'authorization': 'Bearer $token'},
+      ),
+    );
+    if (res.statusCode >= 400) {
+      throw ApiException(res.statusCode, 'image', 'Could not load image');
+    }
     return res.bodyBytes;
   }
 
@@ -76,7 +92,11 @@ class ApiClient {
     } on ApiException {
       rethrow;
     } catch (_) {
-      throw ApiException(0, 'network', 'No connection to the school server. Check your internet and try again.');
+      throw ApiException(
+        0,
+        'network',
+        'No connection to the school server. Check your internet and try again.',
+      );
     }
   }
 
@@ -86,7 +106,9 @@ class ApiClient {
     final dynamic data = text.isEmpty ? null : _tryJson(text);
     if (res.statusCode >= 400) {
       if (res.statusCode == 401 && token != null) onUnauthorized?.call();
-      final map = data is Map<String, dynamic> ? data : const <String, dynamic>{};
+      final map = data is Map<String, dynamic>
+          ? data
+          : const <String, dynamic>{};
       throw ApiException(
         res.statusCode,
         (map['error'] as String?) ?? 'error',
@@ -106,7 +128,9 @@ class ApiClient {
   }
 
   static String? _friendly(Map<String, dynamic> m) {
-    if (m['error'] == 'validation_error' && m['details'] is List && (m['details'] as List).isNotEmpty) {
+    if (m['error'] == 'validation_error' &&
+        m['details'] is List &&
+        (m['details'] as List).isNotEmpty) {
       final d = (m['details'] as List).first as Map<String, dynamic>;
       return '${(d['path'] as List?)?.join('.') ?? 'Input'}: ${d['message']}';
     }

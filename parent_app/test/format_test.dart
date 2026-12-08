@@ -20,7 +20,17 @@ void main() {
   });
 
   test('ordinal', () {
-    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal).toList(), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd']);
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal).toList(), [
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+    ]);
   });
 
   test('dates', () {
@@ -28,7 +38,10 @@ void main() {
     expect(dateLabel('2027-01-10'), '10 Jan 2027');
     final now = DateTime(2027, 1, 5, 12);
     expect(whenLabel(DateTime(2027, 1, 5, 7, 52), now: now), 'Today 7:52 AM');
-    expect(whenLabel(DateTime(2027, 1, 4, 15, 10), now: now), 'Yesterday 3:10 PM');
+    expect(
+      whenLabel(DateTime(2027, 1, 4, 15, 10), now: now),
+      'Yesterday 3:10 PM',
+    );
     expect(whenLabel(DateTime(2027, 1, 1, 9, 0), now: now), '1 Jan, 9:00 AM');
   });
 }

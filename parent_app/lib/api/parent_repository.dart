@@ -8,17 +8,39 @@ class ParentRepository {
   ParentRepository(this.api);
   final ApiClient api;
 
+  final Map<String, Future<Uint8List>> _photos = {};
+
+  /// Student photo (needs the login). Cached: the path changes when the photo changes.
+  Future<Uint8List> photo(String path) => _photos.putIfAbsent(
+    path,
+    () => api.bytes(path).catchError((Object e) {
+      _photos.remove(path); // try again next time
+      throw e;
+    }),
+  );
+
+  /// Public URL of a school logo.
+  String publicUrl(String path) => '${api.baseUrl}$path';
+
   Future<List<Child>> children() async =>
-      (await api.get('/me/children') as List).map((e) => Child.fromJson(e as Map<String, dynamic>)).toList();
+      (await api.get('/me/children') as List)
+          .map((e) => Child.fromJson(e as Map<String, dynamic>))
+          .toList();
 
-  Future<InvoiceSummary> invoices() async => InvoiceSummary.fromJson(await api.get('/me/invoices') as Map<String, dynamic>);
+  Future<InvoiceSummary> invoices() async => InvoiceSummary.fromJson(
+    await api.get('/me/invoices') as Map<String, dynamic>,
+  );
 
-  Future<InvoiceDetail> invoice(String id) async => InvoiceDetail.fromJson(await api.get('/invoices/$id') as Map<String, dynamic>);
+  Future<InvoiceDetail> invoice(String id) async => InvoiceDetail.fromJson(
+    await api.get('/invoices/$id') as Map<String, dynamic>,
+  );
 
   Future<Uint8List> invoiceQr(String id) => api.bytes('/invoices/$id/qr.png');
 
   Future<PendingPayment> payAll({List<String>? invoiceIds}) async {
-    final r = await api.post('/me/payments', {'invoiceIds': ?invoiceIds}) as Map<String, dynamic>;
+    final r = await api.post('/me/payments', {
+      'invoiceIds': ?invoiceIds,
+    }) as Map<String, dynamic>;
     return PendingPayment(
       reference: r['reference'] as String,
       amountMinor: (r['amountMinor'] as num).toInt(),
@@ -29,7 +51,9 @@ class ParentRepository {
   }
 
   Future<PendingPayment> startTopup(String studentId, int amountMinor) async {
-    final r = await api.post('/wallets/$studentId/topups', {'amountMinor': amountMinor}) as Map<String, dynamic>;
+    final r = await api.post('/wallets/$studentId/topups', {
+      'amountMinor': amountMinor,
+    }) as Map<String, dynamic>;
     return PendingPayment(
       reference: r['reference'] as String,
       amountMinor: (r['amount_minor'] as num).toInt(),
@@ -40,29 +64,49 @@ class ParentRepository {
 
   /// pending | completed | failed | cancelled
   Future<String> paymentStatus(String reference) async =>
-      ((await api.get('/me/payments/$reference')) as Map<String, dynamic>)['status'] as String;
+      ((await api.get('/me/payments/$reference'))
+              as Map<String, dynamic>)['status']
+          as String;
 
   /// Demo builds only: the server pretends the gateway confirmed the payment.
-  Future<void> simulatePayment(String reference) => api.post('/dev/simulate-payment', {'reference': reference});
+  Future<void> simulatePayment(String reference) =>
+      api.post('/dev/simulate-payment', {'reference': reference});
 
-  Future<Wallet> wallet(String studentId) async => Wallet.fromJson(await api.get('/wallets/$studentId') as Map<String, dynamic>);
+  Future<Wallet> wallet(String studentId) async => Wallet.fromJson(
+    await api.get('/wallets/$studentId') as Map<String, dynamic>,
+  );
 
-  Future<Wallet> updateWalletControls(String studentId, Map<String, Object?> changes) async =>
-      Wallet.fromJson(await api.put('/wallets/$studentId/controls', changes) as Map<String, dynamic>);
+  Future<Wallet> updateWalletControls(
+    String studentId,
+    Map<String, Object?> changes,
+  ) async => Wallet.fromJson(
+    await api.put('/wallets/$studentId/controls', changes)
+        as Map<String, dynamic>,
+  );
 
   Future<List<CanteenItem>> canteenItems() async =>
-      (await api.get('/me/canteen-items') as List).map((e) => CanteenItem.fromJson(e as Map<String, dynamic>)).toList();
+      (await api.get('/me/canteen-items') as List)
+          .map((e) => CanteenItem.fromJson(e as Map<String, dynamic>))
+          .toList();
 
   Future<List<ScanEvent>> scans(String studentId) async =>
-      (await api.get('/students/$studentId/scans') as List).map((e) => ScanEvent.fromJson(e as Map<String, dynamic>)).toList();
+      (await api.get('/students/$studentId/scans') as List)
+          .map((e) => ScanEvent.fromJson(e as Map<String, dynamic>))
+          .toList();
 
-  Future<void> blockCard(String cardId, String reason) => api.post('/cards/$cardId/revoke', {'reason': reason});
+  Future<void> blockCard(String cardId, String reason) =>
+      api.post('/cards/$cardId/revoke', {'reason': reason});
 
   Future<List<AppNotification>> notifications() async =>
-      (await api.get('/me/notifications') as List).map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
+      (await api.get('/me/notifications') as List)
+          .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
+          .toList();
 
-  Future<void> markAllRead() => api.post('/me/notifications/read', {'all': true});
+  Future<void> markAllRead() =>
+      api.post('/me/notifications/read', {'all': true});
 
-  Future<void> changePassword(String current, String next) =>
-      api.post('/me/password', {'currentPassword': current, 'newPassword': next});
+  Future<void> changePassword(String current, String next) => api.post(
+    '/me/password',
+    {'currentPassword': current, 'newPassword': next},
+  );
 }

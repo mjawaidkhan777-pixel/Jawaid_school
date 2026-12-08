@@ -2,8 +2,10 @@
 
 int _int(dynamic v) => v == null ? 0 : (v is int ? v : (v as num).toInt());
 int? _intOrNull(dynamic v) => v == null ? null : _int(v);
-List<String> _strings(dynamic v) => v == null ? const [] : (v as List).map((e) => e.toString()).toList();
-DateTime? _date(dynamic v) => v == null ? null : DateTime.parse(v as String).toLocal();
+List<String> _strings(dynamic v) =>
+    v == null ? const [] : (v as List).map((e) => e.toString()).toList();
+DateTime? _date(dynamic v) =>
+    v == null ? null : DateTime.parse(v as String).toLocal();
 
 class SessionUser {
   SessionUser({required this.id, required this.name, required this.role});
@@ -11,9 +13,68 @@ class SessionUser {
   final String name;
   final String role;
 
-  factory SessionUser.fromJson(Map<String, dynamic> j) =>
-      SessionUser(id: j['id'] as String, name: j['name'] as String, role: j['role'] as String);
+  factory SessionUser.fromJson(Map<String, dynamic> j) => SessionUser(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    role: j['role'] as String,
+  );
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'role': role};
+}
+
+/// The school's name, logo, colour and contact details, shown throughout the app.
+class School {
+  School({
+    required this.id,
+    required this.name,
+    this.shortName,
+    this.motto,
+    this.brandColor,
+    this.logoPath,
+    this.phone,
+    this.email,
+    this.address,
+  });
+  final String id;
+  final String name;
+  final String? shortName;
+  final String? motto;
+  final String? brandColor; // "#0B6E5F"
+  final String? logoPath; // API path, public
+  final String? phone;
+  final String? email;
+  final String? address;
+
+  String get initials => (shortName?.isNotEmpty ?? false)
+      ? shortName!
+      : name
+            .split(' ')
+            .where((w) => w.isNotEmpty && w[0].toUpperCase() == w[0])
+            .map((w) => w[0])
+            .take(3)
+            .join();
+
+  factory School.fromJson(Map<String, dynamic> j) => School(
+    id: j['schoolId'] as String,
+    name: j['schoolName'] as String,
+    shortName: j['shortName'] as String?,
+    motto: j['motto'] as String?,
+    brandColor: j['brandColor'] as String?,
+    logoPath: j['logoUrl'] as String?,
+    phone: j['phone'] as String?,
+    email: j['email'] as String?,
+    address: j['address'] as String?,
+  );
+  Map<String, dynamic> toJson() => {
+    'schoolId': id,
+    'schoolName': name,
+    'shortName': shortName,
+    'motto': motto,
+    'brandColor': brandColor,
+    'logoUrl': logoPath,
+    'phone': phone,
+    'email': email,
+    'address': address,
+  };
 }
 
 class Child {
@@ -29,8 +90,10 @@ class Child {
     required this.activeCardId,
     required this.lastScanKind,
     required this.lastScanAt,
+    this.photoPath,
   });
 
+  final String? photoPath;
   final String id;
   final String firstName;
   final String lastName;
@@ -44,21 +107,23 @@ class Child {
   final DateTime? lastScanAt;
 
   String get name => '$firstName $lastName';
-  String get initials => '${firstName.isNotEmpty ? firstName[0] : ''}${lastName.isNotEmpty ? lastName[0] : ''}';
+  String get initials =>
+      '${firstName.isNotEmpty ? firstName[0] : ''}${lastName.isNotEmpty ? lastName[0] : ''}';
 
   factory Child.fromJson(Map<String, dynamic> j) => Child(
-        id: j['id'] as String,
-        firstName: j['first_name'] as String,
-        lastName: j['last_name'] as String,
-        admissionNo: j['admission_no'] as String,
-        className: j['class_name'] as String?,
-        allergies: _strings(j['allergies']),
-        walletBalanceMinor: _int(j['wallet_balance_minor']),
-        dailyLimitMinor: _intOrNull(j['daily_limit_minor']),
-        activeCardId: j['active_card_id'] as String?,
-        lastScanKind: j['last_scan_kind'] as String?,
-        lastScanAt: _date(j['last_scan_at']),
-      );
+    id: j['id'] as String,
+    firstName: j['first_name'] as String,
+    lastName: j['last_name'] as String,
+    admissionNo: j['admission_no'] as String,
+    className: j['class_name'] as String?,
+    allergies: _strings(j['allergies']),
+    walletBalanceMinor: _int(j['wallet_balance_minor']),
+    dailyLimitMinor: _intOrNull(j['daily_limit_minor']),
+    activeCardId: j['active_card_id'] as String?,
+    lastScanKind: j['last_scan_kind'] as String?,
+    lastScanAt: _date(j['last_scan_at']),
+    photoPath: j['photo_url'] as String?,
+  );
 }
 
 class Invoice {
@@ -92,22 +157,26 @@ class Invoice {
   bool get isOpen => status == 'unpaid' || status == 'partial';
 
   factory Invoice.fromJson(Map<String, dynamic> j) => Invoice(
-        id: j['id'] as String,
-        voucherNo: j['voucher_no'] as String,
-        period: j['period'] as String,
-        status: j['status'] as String,
-        dueDate: j['due_date'] as String,
-        totalMinor: _int(j['total_minor']),
-        paidMinor: _int(j['paid_minor']),
-        siblingPosition: _int(j['sibling_position']),
-        studentId: j['student_id'] as String,
-        studentName: j['student_name'] as String,
-        siblingDiscountMinor: _int(j['sibling_discount_minor']),
-      );
+    id: j['id'] as String,
+    voucherNo: j['voucher_no'] as String,
+    period: j['period'] as String,
+    status: j['status'] as String,
+    dueDate: j['due_date'] as String,
+    totalMinor: _int(j['total_minor']),
+    paidMinor: _int(j['paid_minor']),
+    siblingPosition: _int(j['sibling_position']),
+    studentId: j['student_id'] as String,
+    studentName: j['student_name'] as String,
+    siblingDiscountMinor: _int(j['sibling_discount_minor']),
+  );
 }
 
 class InvoiceSummary {
-  InvoiceSummary({required this.outstandingMinor, required this.nextDueDate, required this.invoices});
+  InvoiceSummary({
+    required this.outstandingMinor,
+    required this.nextDueDate,
+    required this.invoices,
+  });
   final int outstandingMinor;
   final String? nextDueDate;
   final List<Invoice> invoices;
@@ -115,21 +184,30 @@ class InvoiceSummary {
   List<Invoice> get open => invoices.where((i) => i.isOpen).toList();
 
   factory InvoiceSummary.fromJson(Map<String, dynamic> j) => InvoiceSummary(
-        outstandingMinor: _int(j['outstandingMinor']),
-        nextDueDate: j['nextDueDate'] as String?,
-        invoices: (j['invoices'] as List).map((e) => Invoice.fromJson(e as Map<String, dynamic>)).toList(),
-      );
+    outstandingMinor: _int(j['outstandingMinor']),
+    nextDueDate: j['nextDueDate'] as String?,
+    invoices: (j['invoices'] as List)
+        .map((e) => Invoice.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 class InvoiceLine {
-  InvoiceLine({required this.kind, required this.description, required this.amountMinor});
+  InvoiceLine({
+    required this.kind,
+    required this.description,
+    required this.amountMinor,
+  });
   final String kind; // charge | sibling_discount | scholarship
   final String description;
   final int amountMinor;
   bool get isDiscount => amountMinor < 0;
 
-  factory InvoiceLine.fromJson(Map<String, dynamic> j) =>
-      InvoiceLine(kind: j['kind'] as String, description: j['description'] as String, amountMinor: _int(j['amount_minor']));
+  factory InvoiceLine.fromJson(Map<String, dynamic> j) => InvoiceLine(
+    kind: j['kind'] as String,
+    description: j['description'] as String,
+    amountMinor: _int(j['amount_minor']),
+  );
 }
 
 class InvoiceDetail {
@@ -162,22 +240,33 @@ class InvoiceDetail {
   int get outstandingMinor => totalMinor - paidMinor;
 
   factory InvoiceDetail.fromJson(Map<String, dynamic> j) => InvoiceDetail(
-        id: j['id'] as String,
-        voucherNo: j['voucher_no'] as String,
-        period: j['period'] as String,
-        status: j['status'] as String,
-        dueDate: j['due_date'] as String,
-        totalMinor: _int(j['total_minor']),
-        paidMinor: _int(j['paid_minor']),
-        siblingPosition: _int(j['sibling_position']),
-        studentName: j['student_name'] as String,
-        admissionNo: j['admission_no'] as String,
-        lines: (j['lines'] as List).map((e) => InvoiceLine.fromJson(e as Map<String, dynamic>)).toList(),
-      );
+    id: j['id'] as String,
+    voucherNo: j['voucher_no'] as String,
+    period: j['period'] as String,
+    status: j['status'] as String,
+    dueDate: j['due_date'] as String,
+    totalMinor: _int(j['total_minor']),
+    paidMinor: _int(j['paid_minor']),
+    siblingPosition: _int(j['sibling_position']),
+    studentName: j['student_name'] as String,
+    admissionNo: j['admission_no'] as String,
+    lines: (j['lines'] as List)
+        .map((e) => InvoiceLine.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 class WalletTxn {
-  WalletTxn({required this.id, required this.type, required this.amountMinor, required this.balanceAfter, required this.items, required this.offline, required this.flagged, required this.occurredAt});
+  WalletTxn({
+    required this.id,
+    required this.type,
+    required this.amountMinor,
+    required this.balanceAfter,
+    required this.items,
+    required this.offline,
+    required this.flagged,
+    required this.occurredAt,
+  });
   final String id;
   final String type; // topup | purchase | refund | adjustment
   final int amountMinor;
@@ -230,18 +319,26 @@ class Wallet {
   final List<WalletTxn> transactions;
 
   factory Wallet.fromJson(Map<String, dynamic> j) => Wallet(
-        balanceMinor: _int(j['balance_minor']),
-        dailyLimitMinor: _intOrNull(j['daily_limit_minor']),
-        pinThresholdMinor: _intOrNull(j['pin_threshold_minor']),
-        pinSet: j['pin_set'] as bool? ?? false,
-        blockedCategories: _strings(j['blocked_categories']),
-        blockedItemIds: _strings(j['blocked_item_ids']),
-        transactions: ((j['transactions'] as List?) ?? const []).map((e) => WalletTxn.fromJson(e as Map<String, dynamic>)).toList(),
-      );
+    balanceMinor: _int(j['balance_minor']),
+    dailyLimitMinor: _intOrNull(j['daily_limit_minor']),
+    pinThresholdMinor: _intOrNull(j['pin_threshold_minor']),
+    pinSet: j['pin_set'] as bool? ?? false,
+    blockedCategories: _strings(j['blocked_categories']),
+    blockedItemIds: _strings(j['blocked_item_ids']),
+    transactions: ((j['transactions'] as List?) ?? const [])
+        .map((e) => WalletTxn.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 class CanteenItem {
-  CanteenItem({required this.id, required this.name, required this.category, required this.priceMinor, required this.allergens});
+  CanteenItem({
+    required this.id,
+    required this.name,
+    required this.category,
+    required this.priceMinor,
+    required this.allergens,
+  });
   final String id;
   final String name;
   final String category;
@@ -249,26 +346,40 @@ class CanteenItem {
   final List<String> allergens;
 
   factory CanteenItem.fromJson(Map<String, dynamic> j) => CanteenItem(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        category: j['category'] as String,
-        priceMinor: _int(j['price_minor']),
-        allergens: _strings(j['allergens']),
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    category: j['category'] as String,
+    priceMinor: _int(j['price_minor']),
+    allergens: _strings(j['allergens']),
+  );
 }
 
 class ScanEvent {
-  ScanEvent({required this.kind, required this.location, required this.scannedAt});
+  ScanEvent({
+    required this.kind,
+    required this.location,
+    required this.scannedAt,
+  });
   final String kind;
   final String? location;
   final DateTime scannedAt;
 
-  factory ScanEvent.fromJson(Map<String, dynamic> j) =>
-      ScanEvent(kind: j['kind'] as String, location: j['location'] as String?, scannedAt: _date(j['scanned_at'])!);
+  factory ScanEvent.fromJson(Map<String, dynamic> j) => ScanEvent(
+    kind: j['kind'] as String,
+    location: j['location'] as String?,
+    scannedAt: _date(j['scanned_at'])!,
+  );
 }
 
 class AppNotification {
-  AppNotification({required this.id, required this.category, required this.title, required this.body, required this.createdAt, required this.read});
+  AppNotification({
+    required this.id,
+    required this.category,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+    required this.read,
+  });
   final String id;
   final String category; // fees | wallet | attendance
   final String title;
@@ -277,18 +388,24 @@ class AppNotification {
   final bool read;
 
   factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
-        id: j['id'] as String,
-        category: j['category'] as String,
-        title: j['title'] as String,
-        body: j['body'] as String,
-        createdAt: _date(j['created_at'])!,
-        read: j['read_at'] != null,
-      );
+    id: j['id'] as String,
+    category: j['category'] as String,
+    title: j['title'] as String,
+    body: j['body'] as String,
+    createdAt: _date(j['created_at'])!,
+    read: j['read_at'] != null,
+  );
 }
 
 /// A pending payment (pay-all batch or wallet top-up) the parent completes at the gateway.
 class PendingPayment {
-  PendingPayment({required this.reference, required this.amountMinor, required this.checkoutUrl, required this.demoPayments, this.voucherCount});
+  PendingPayment({
+    required this.reference,
+    required this.amountMinor,
+    required this.checkoutUrl,
+    required this.demoPayments,
+    this.voucherCount,
+  });
   final String reference;
   final int amountMinor;
   final String? checkoutUrl;

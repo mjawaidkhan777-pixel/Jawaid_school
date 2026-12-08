@@ -1,168 +1,615 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../app.dart';
+import '../ui/kit.dart';
+import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'child_screen.dart';
+import 'flows.dart';
 import 'home_shell.dart';
+import 'notifications_screen.dart';
 
+class _HomeData {
+  _HomeData(this.children, this.fees, this.alerts);
+  final List<Child> children;
+  final InvoiceSummary fees;
+  final List<AppNotification> alerts;
+}
+
+/// The first thing a parent sees: what matters today, answered without tapping.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final scope = AppScope.of(context);
-    final repo = scope.repo;
-    return Scaffold(
-      appBar: AppBar(title: Text('Hello, ${scope.session.user?.name.split(' ').first ?? ''}')),
-      body: AsyncView<(List<Child>, InvoiceSummary)>(
-        load: () async => (await repo.children(), await repo.invoices()),
-        builder: (context, data, reload) {
-          final (children, fees) = data;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              _FeesBanner(fees: fees),
-              SectionTitle(children.length == 1 ? 'Your child' : 'Your children'),
-              if (children.isEmpty)
-                const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('No children are linked to your account yet. Please contact the school office.'))),
-              for (final c in children) ...[
-                _ChildCard(child: c, onChanged: reload),
-                const SizedBox(height: 12),
+    final repo = AppScope.of(context).repo;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: AsyncView<_HomeData>(
+          load: () async {
+            final r = await Future.wait([
+              repo.children(),
+              repo.invoices(),
+              repo.notifications(),
+            ]);
+            final alerts = r[2] as List<AppNotification>;
+            if (context.mounted) {
+              context.findAncestorStateOfType<HomeShellState>()?.setUnread(
+                alerts.where((n) => !n.read).length,
+              );
+            }
+            return _HomeData(
+              r[0] as List<Child>,
+              r[1] as InvoiceSummary,
+              alerts,
+            );
+          },
+          builder: (context, d, reload) {
+            final shell = context.findAncestorStateOfType<HomeShellState>();
+            Future<void> afterChange(bool changed) async {
+              if (changed) shell?.refreshAll();
+            }
+
+            Future<void> openChild(Child c) async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChildScreen(
+                    childId: c.id,
+                    name: c.name,
+                    color: kidColor(d.children, c.id),
+                  ),
+                ),
+              );
+              await reload();
+            }
+
+            return ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                _Header(
+                  fees: d.fees,
+                  unread: d.alerts.where((n) => !n.read).length,
+                  onPay: () async => afterChange(await payAllFlow(context)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Gap.page,
+                    0,
+                    Gap.page,
+                    Gap.xxl,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SectionHeader(
+                        'Today',
+                        padding: const EdgeInsets.fromLTRB(
+                          4,
+                          Gap.xl,
+                          4,
+                          Gap.md,
+                        ),
+                      ),
+                      if (d.children.isEmpty)
+                        const Surface(
+                          child: EmptyState(
+                            icon: Icons.family_restroom_rounded,
+                            title: 'No children linked yet',
+                            message: 'Please ask the school office to link your children to this account.',
+                          ),
+                        )
+                      else
+                        Surface(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            children: [
+                              for (final (i, c) in d.children.indexed) ...[
+                                if (i > 0)
+                                  const Divider(indent: 76, endIndent: 16),
+                                _ChildRow(
+                                  child: c,
+                                  color: AppColors.kid(i),
+                                  onTap: () => openChild(c),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      if (d.children.isNotEmpty) ...[
+                        const SectionHeader('Quick actions'),
+                        Surface(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: QuickAction(
+                                  icon: Icons.receipt_long_rounded,
+                                  label: 'Pay fees',
+                                  color: Theme.of(context).colorScheme.primary,
+                                  onTap: () => shell?.goTo(1),
+                                ),
+                              ),
+                              Expanded(
+                                child: QuickAction(
+                                  icon: Icons.account_balance_wallet_rounded,
+                                  label: 'Top up canteen',
+                                  color: const Color(0xFF10B981),
+                                  onTap: () async {
+                                    final c = await pickChild(
+                                      context,
+                                      d.children,
+                                      title: 'Top up whose wallet?',
+                                    );
+                                    if (c != null &&
+                                        context.mounted &&
+                                        await topUpFlow(context, c)) {
+                                      await reload();
+                                    }
+                                  },
+                                ),
+                              ),
+                              Expanded(
+                                child: QuickAction(
+                                  icon: Icons.event_available_rounded,
+                                  label: 'Attendance',
+                                  color: const Color(0xFF6366F1),
+                                  onTap: () async {
+                                    final c = await pickChild(
+                                      context,
+                                      d.children,
+                                      title: 'Whose attendance?',
+                                    );
+                                    if (c != null && context.mounted) {
+                                      await openChild(c);
+                                    }
+                                  },
+                                ),
+                              ),
+                              Expanded(
+                                child: QuickAction(
+                                  icon: Icons.credit_card_off_rounded,
+                                  label: 'Lost card',
+                                  color: AppColors.danger,
+                                  onTap: () async {
+                                    final c = await pickChild(
+                                      context,
+                                      d.children,
+                                      title: 'Whose card is lost?',
+                                    );
+                                    if (c != null &&
+                                        context.mounted &&
+                                        await blockCardFlow(context, c)) {
+                                      await reload();
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      SectionHeader(
+                        'Latest',
+                        action: d.alerts.isEmpty ? null : 'See all',
+                        onAction: () => shell?.goTo(2),
+                      ),
+                      if (d.alerts.isEmpty)
+                        const Surface(
+                          child: EmptyState(
+                            icon: Icons.notifications_none_rounded,
+                            title: 'No news yet',
+                            message: 'Arrivals, payments and school news will show here.',
+                          ),
+                        )
+                      else
+                        Surface(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            children: [
+                              for (final (i, n)
+                                  in d.alerts.take(3).indexed) ...[
+                                if (i > 0)
+                                  const Divider(indent: 76, endIndent: 16),
+                                AlertTile(n: n, compact: true),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-class _FeesBanner extends StatelessWidget {
-  const _FeesBanner({required this.fees});
+/// School-coloured header with the greeting, and the fees card overlapping it.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.fees,
+    required this.unread,
+    required this.onPay,
+  });
   final InvoiceSummary fees;
+  final int unread;
+  final VoidCallback onPay;
 
-  @override
-  Widget build(BuildContext context) {
-    final due = fees.outstandingMinor > 0;
-    final saved = fees.invoices.where((i) => i.isOpen).fold<int>(0, (t, i) => t + i.siblingDiscountMinor);
-    return Card(
-      color: due ? const Color(0xFF0F3D5E) : Colors.white,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => context.findAncestorStateOfType<HomeShellState>()?.goTo(1),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: due
-              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Fees due', style: TextStyle(color: Color(0xFFB9CCDB))),
-                  const SizedBox(height: 4),
-                  Text(money(fees.outstandingMinor), style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700)),
-                  if (fees.nextDueDate != null)
-                    Text('${fees.open.length} voucher${fees.open.length == 1 ? '' : 's'} · due ${dateLabel(fees.nextDueDate!)}', style: const TextStyle(color: Color(0xFFD6E2EC))),
-                  if (saved > 0) ...[
-                    const SizedBox(height: 6),
-                    Text('Sibling discount saves you ${money(saved)}', style: const TextStyle(color: Color(0xFF8FE0D2), fontWeight: FontWeight.w600)),
-                  ],
-                  const SizedBox(height: 14),
-                  const Row(children: [
-                    Text('View and pay', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                    SizedBox(width: 4),
-                    Icon(Icons.arrow_forward, color: Colors.white, size: 18),
-                  ]),
-                ])
-              : const Row(children: [
-                  Icon(Icons.check_circle, color: kGood, size: 28),
-                  SizedBox(width: 12),
-                  Expanded(child: Text('All fees are paid. Thank you!', style: TextStyle(fontWeight: FontWeight.w600))),
-                ]),
-        ),
-      ),
-    );
+  String _greeting() {
+    final h = DateTime.now().hour;
+    return h < 12
+        ? 'Good morning'
+        : (h < 17 ? 'Good afternoon' : 'Good evening');
   }
-}
-
-class _ChildCard extends StatelessWidget {
-  const _ChildCard({required this.child, required this.onChanged});
-  final Child child;
-  final Future<void> Function() onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final arrived = child.lastScanKind != null;
-    final lowBalance = child.walletBalanceMinor < 10000; // under Rs 100
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () async {
-          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChildScreen(childId: child.id, name: child.name)));
-          await onChanged();
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(children: [
-            Row(children: [
-              ChildAvatar(initials: child.initials),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(child.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  Text('${child.className ?? ''} · ${child.admissionNo}', style: const TextStyle(color: kMuted)),
-                ]),
+    final scope = AppScope.of(context);
+    final brand = Theme.of(context).colorScheme.primary;
+    final top = MediaQuery.paddingOf(context).top;
+    final name = scope.session.user?.name.split(' ').first ?? '';
+    final school = scope.session.school;
+    return Stack(
+      children: [
+        // Coloured backdrop with soft decorative circles.
+        Container(
+          height: top + 196,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [shade(brand, 0.04), shade(brand, -0.12)],
+            ),
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(32),
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(32),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -60,
+                  top: -40,
+                  child: _Circle(220, Colors.white.withValues(alpha: 0.07)),
+                ),
+                Positioned(
+                  left: -40,
+                  bottom: -70,
+                  child: _Circle(160, Colors.white.withValues(alpha: 0.05)),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(Gap.page, top + 14, Gap.page, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const SchoolLogo(size: 40, onDark: true),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      school?.name ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                  _BellButton(unread: unread),
+                ],
               ),
-              const Icon(Icons.chevron_right, color: kMuted),
-            ]),
-            const Divider(height: 24),
-            Row(children: [
-              Expanded(
-                child: _Info(
-                  icon: arrived ? Icons.how_to_reg : Icons.schedule,
-                  color: arrived ? kGood : kMuted,
-                  label: 'Today',
-                  value: arrived ? '${scanText[child.lastScanKind] ?? child.lastScanKind} · ${timeLabel(child.lastScanAt!)}' : 'Not scanned yet',
+              const SizedBox(height: 22),
+              Text(
+                _greeting(),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.75),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              Expanded(
-                child: _Info(
-                  icon: Icons.account_balance_wallet_outlined,
-                  color: lowBalance ? kWarn : kGood,
-                  label: 'Canteen wallet',
-                  value: money(child.walletBalanceMinor),
-                ),
+              const SizedBox(height: 2),
+              Text(
+                name,
+                style: Theme.of(context).textTheme.headlineMedium
+                    ?.copyWith(color: Colors.white),
               ),
-            ]),
-            if (child.activeCardId == null) ...[
-              const SizedBox(height: 10),
-              const Row(children: [
-                Icon(Icons.credit_card_off, size: 18, color: kBad),
-                SizedBox(width: 6),
-                Expanded(child: Text('No active ID card. Ask the school office for a new one.', style: TextStyle(color: kBad, fontSize: 13))),
-              ]),
+              const SizedBox(height: 18),
+              _FeesCard(fees: fees, onPay: onPay),
             ],
-          ]),
+          ),
         ),
+      ],
+    );
+  }
+}
+
+class _Circle extends StatelessWidget {
+  const _Circle(this.size, this.color);
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+  );
+}
+
+class _BellButton extends StatelessWidget {
+  const _BellButton({required this.unread});
+  final int unread;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    label: unread == 0 ? 'Alerts' : 'Alerts, $unread new',
+    excludeSemantics: true,
+    child: InkWell(
+      customBorder: const CircleBorder(),
+      onTap: () => context.findAncestorStateOfType<HomeShellState>()?.goTo(2),
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: 0.16),
+        ),
+        child: Badge(
+          isLabelVisible: unread > 0,
+          label: Text('$unread'),
+          backgroundColor: AppColors.gold,
+          textColor: AppColors.ink,
+          offset: const Offset(6, -6),
+          child: const Icon(
+            Icons.notifications_none_rounded,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _FeesCard extends StatelessWidget {
+  const _FeesCard({required this.fees, required this.onPay});
+  final InvoiceSummary fees;
+  final VoidCallback onPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final shell = context.findAncestorStateOfType<HomeShellState>();
+    if (fees.outstandingMinor <= 0) {
+      return Surface(
+        padding: const EdgeInsets.all(18),
+        onTap: () => shell?.goTo(1),
+        child: Row(
+          children: [
+            const IconBadge(
+              Icons.verified_rounded,
+              color: AppColors.success,
+              size: 52,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('All fees paid', style: text.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Thank you! New vouchers arrive at the start of each month.',
+                    style: text.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final due = fees.nextDueDate == null
+        ? null
+        : DateTime.parse(fees.nextDueDate!);
+    final today = DateTime.now();
+    final daysLeft = due
+        ?.difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+    final (dueLabel, dueTone) = switch (daysLeft) {
+      null => ('', Tone.neutral),
+      < 0 => ('Overdue', Tone.danger),
+      0 => ('Due today', Tone.danger),
+      <= 5 => ('Due in $daysLeft day${daysLeft == 1 ? '' : 's'}', Tone.warning),
+      _ => ('Due ${dateLabel(fees.nextDueDate!)}', Tone.neutral),
+    };
+    final saved = fees.open.fold<int>(0, (t, i) => t + i.siblingDiscountMinor);
+    final kids = fees.open
+        .map((i) => i.studentName.split(' ').first)
+        .toSet()
+        .join(', ');
+    return Surface(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text('Fees due', style: text.labelMedium),
+              const SizedBox(width: 8),
+              if (dueLabel.isNotEmpty)
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Pill(
+                      dueLabel,
+                      tone: dueTone,
+                      icon: Icons.event_rounded,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              money(fees.outstandingMinor),
+              style: text.displaySmall?.copyWith(fontFeatures: tabular),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '${fees.open.length} voucher${fees.open.length == 1 ? '' : 's'} · $kids',
+            style: text.bodySmall,
+          ),
+          if (saved > 0) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.successSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.savings_rounded,
+                    color: AppColors.success,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(text: 'Sibling discount saves you '),
+                          TextSpan(
+                            text: money(saved),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                      style: const TextStyle(
+                        color: AppColors.success,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: FilledButton(
+                  onPressed: onPay,
+                  child: Text('Pay ${money(fees.outstandingMinor)}'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: OutlinedButton(
+                  onPressed: () => shell?.goTo(1),
+                  child: const Text('Details'),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Info extends StatelessWidget {
-  const _Info({required this.icon, required this.color, required this.label, required this.value});
-  final IconData icon;
+class _ChildRow extends StatelessWidget {
+  const _ChildRow({
+    required this.child,
+    required this.color,
+    required this.onTap,
+  });
+  final Child child;
   final Color color;
-  final String label;
-  final String value;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, size: 20, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: kMuted, fontSize: 12)),
-            Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
-          ]),
+  Widget build(BuildContext context) {
+    final s = todayStatus(child);
+    final low = child.walletBalanceMinor < 10000;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Row(
+          children: [
+            KidAvatar(
+              initials: child.initials,
+              color: color,
+              photoPath: child.photoPath,
+              size: 48,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    child.name,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '${child.className ?? ''} · Canteen '),
+                        TextSpan(
+                          text: money(child.walletBalanceMinor),
+                          style: TextStyle(
+                            color: low ? AppColors.warning : null,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Pill(s.label, tone: s.tone, icon: s.icon),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.faint),
+          ],
         ),
-      ]);
+      ),
+    );
+  }
 }

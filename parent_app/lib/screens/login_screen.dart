@@ -1,6 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app.dart';
+import '../ui/kit.dart';
+import '../ui/tokens.dart';
 import '../widgets/common.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -42,75 +46,238 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0F3D5E), Color(0xFF155E8A), Color(0xFF0E8F7E)]),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Form(
-                      key: _form,
-                      child: AutofillGroup(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Icon(Icons.school_rounded, size: 44, color: Color(0xFF0E8F7E)),
-                            const SizedBox(height: 12),
-                            Text('Parent sign in', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 4),
-                            const Text('Fees, canteen wallet and attendance for your children', textAlign: TextAlign.center, style: TextStyle(color: kMuted)),
-                            const SizedBox(height: 24),
-                            if (_error != null) ...[
+    final school = AppScope.of(context).session.school;
+    final brand = Theme.of(context).colorScheme.primary;
+    final text = Theme.of(context).textTheme;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: shade(brand, -0.12),
+        body: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [shade(brand, 0.02), shade(brand, -0.16)],
+            ),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      children: [
+                        // ---- school identity
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 40, 24, 36),
+                          child: Column(
+                            children: [
                               Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(color: kBad.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
-                                child: Text(_error!, style: const TextStyle(color: kBad)),
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                ),
+                                child: const SchoolLogo(size: 96, onDark: true),
                               ),
-                              const SizedBox(height: 16),
-                            ],
-                            TextFormField(
-                              controller: _email,
-                              decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
-                              keyboardType: TextInputType.emailAddress,
-                              autofillHints: const [AutofillHints.username, AutofillHints.email],
-                              textInputAction: TextInputAction.next,
-                              validator: (v) => (v == null || !v.contains('@')) ? 'Enter your email' : null,
-                            ),
-                            const SizedBox(height: 14),
-                            TextFormField(
-                              controller: _password,
-                              obscureText: _hide,
-                              autofillHints: const [AutofillHints.password],
-                              decoration: InputDecoration(
-                                labelText: 'Password',
-                                prefixIcon: const Icon(Icons.lock_outline),
-                                suffixIcon: IconButton(
-                                  tooltip: _hide ? 'Show password' : 'Hide password',
-                                  icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                                  onPressed: () => setState(() => _hide = !_hide),
+                              const SizedBox(height: 20),
+                              Text(
+                                school?.name ?? 'School Parent',
+                                textAlign: TextAlign.center,
+                                style: text.headlineSmall?.copyWith(
+                                  color: Colors.white,
                                 ),
                               ),
-                              onFieldSubmitted: (_) => _submit(),
-                              validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
-                            ),
-                            const SizedBox(height: 22),
-                            FilledButton(
-                              onPressed: _busy ? null : _submit,
-                              child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Text('Sign in'),
-                            ),
-                            const SizedBox(height: 14),
-                            const Text('Forgot your password? Contact the school office.', textAlign: TextAlign.center, style: TextStyle(color: kMuted, fontSize: 13)),
-                          ],
+                              if (school?.motto != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  school!.motto!,
+                                  textAlign: TextAlign.center,
+                                  style: text.bodyMedium?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.75),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
-                      ),
+                        // ---- sign-in panel (fills the rest of the screen)
+                        Expanded(
+                          child: Container(
+                            width: double.infinity,
+                            decoration: const BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(32),
+                              ),
+                            ),
+                            padding: EdgeInsets.fromLTRB(
+                              24,
+                              30,
+                              24,
+                              24 + MediaQuery.paddingOf(context).bottom,
+                            ),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 440,
+                                ),
+                                child: Form(
+                                  key: _form,
+                                  child: AutofillGroup(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Text(
+                                          'Parent sign in',
+                                          style: text.headlineSmall,
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Use the email and password the school gave you.',
+                                          style: text.bodyMedium?.copyWith(
+                                            color: AppColors.muted,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 24),
+                                        TextFormField(
+                                          controller: _email,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Email',
+                                            prefixIcon: Icon(
+                                              Icons.mail_outline_rounded,
+                                            ),
+                                          ),
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                          textInputAction: TextInputAction.next,
+                                          autofillHints: const [
+                                            AutofillHints.username,
+                                            AutofillHints.email,
+                                          ],
+                                          validator: (v) =>
+                                              (v == null || !v.contains('@'))
+                                              ? 'Enter your email'
+                                              : null,
+                                        ),
+                                        const SizedBox(height: 14),
+                                        TextFormField(
+                                          controller: _password,
+                                          obscureText: _hide,
+                                          decoration: InputDecoration(
+                                            labelText: 'Password',
+                                            prefixIcon: const Icon(
+                                              Icons.lock_outline_rounded,
+                                            ),
+                                            suffixIcon: IconButton(
+                                              tooltip: _hide
+                                                  ? 'Show password'
+                                                  : 'Hide password',
+                                              icon: Icon(
+                                                _hide
+                                                    ? Icons.visibility_outlined
+                                                    : Icons
+                                                          .visibility_off_outlined,
+                                              ),
+                                              onPressed: () => setState(
+                                                () => _hide = !_hide,
+                                              ),
+                                            ),
+                                          ),
+                                          autofillHints: const [
+                                            AutofillHints.password,
+                                          ],
+                                          validator: (v) =>
+                                              (v == null || v.isEmpty)
+                                              ? 'Enter your password'
+                                              : null,
+                                          onFieldSubmitted: (_) => _submit(),
+                                        ),
+                                        if (_error != null) ...[
+                                          const SizedBox(height: 14),
+                                          Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.dangerSoft,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.error_outline,
+                                                  color: AppColors.danger,
+                                                  size: 20,
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: Text(
+                                                    _error!,
+                                                    style: const TextStyle(
+                                                      color: AppColors.danger,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 22),
+                                        FilledButton(
+                                          onPressed: _busy ? null : _submit,
+                                          child: _busy
+                                              ? const SizedBox(
+                                                  width: 22,
+                                                  height: 22,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2.5,
+                                                        color: Colors.white,
+                                                      ),
+                                                )
+                                              : const Text('Sign in'),
+                                        ),
+                                        const SizedBox(height: 14),
+                                        if (school?.phone != null)
+                                          TextButton.icon(
+                                            onPressed: () => launchUrl(
+                                              Uri(
+                                                scheme: 'tel',
+                                                path: school!.phone!.replaceAll(
+                                                  ' ',
+                                                  '',
+                                                ),
+                                              ),
+                                            ),
+                                            icon: const Icon(
+                                              Icons.call_outlined,
+                                              size: 18,
+                                            ),
+                                            label: const Text(
+                                              'Forgot password? Call the school office',
+                                            ),
+                                          )
+                                        else
+                                          Text(
+                                            'Forgot your password? Please contact the school office.',
+                                            textAlign: TextAlign.center,
+                                            style: text.bodySmall,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
