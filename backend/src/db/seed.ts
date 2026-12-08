@@ -80,6 +80,31 @@ const out = await withTx(db, async (tx) => {
   const sara = await student('A-1002', 'Sara', '2015-07-02', g6);
   const bilal = await student('A-1003', 'Bilal', '2019-01-20', g2, ['peanuts']);
 
+  // Classmates from other families, so registers look like a real class.
+  const classmates: Record<string, string[]> = {
+    [g9]: ['Ali Raza', 'Fatima Noor', 'Hamza Iqbal', 'Hira Javed', 'Usman Ghani', 'Zainab Akhtar', 'Bilal Ahmed'],
+    [g6]: ['Ayesha Siddiqui', 'Daniyal Shah', 'Maryam Aslam', 'Omar Farooq', 'Sana Mirza'],
+    [g2]: ['Abdullah Khan', 'Eman Rizvi', 'Haris Butt', 'Noor Fatima'],
+  };
+  let n = 0;
+  for (const [classId, names] of Object.entries(classmates)) {
+    for (const full of names) {
+      n++;
+      const [first, last] = full.split(' ');
+      const fam = (await tx.query<{ id: string }>(
+        `INSERT INTO families (school_id, family_code, guardian_name, guardian_national_id)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [school, `FAM-${100 + n}`, `${last} family`, `35202-${String(1000000 + n)}-${n % 10}`],
+      )).rows[0].id;
+      const sid = (await tx.query<{ id: string }>(
+        `INSERT INTO students (school_id, family_id, class_id, admission_no, first_name, last_name, date_of_birth)
+         VALUES ($1,$2,$3,$4,$5,$6,'2014-01-01') RETURNING id`,
+        [school, fam, classId, `A-${2000 + n}`, first, last],
+      )).rows[0].id;
+      await tx.query('INSERT INTO wallets (student_id, school_id, balance_minor) VALUES ($1,$2,$3)', [sid, school, 50_000]);
+    }
+  }
+
   // ---------------------------------------------------------- academics
   const admin = (await tx.query<{ id: string }>(`SELECT id FROM users WHERE school_id = $1 AND role = 'admin'`, [school])).rows[0].id;
   const teachers = [

@@ -42,6 +42,9 @@ class FakeServer {
   final Set<String> scanned = {};
   final List<Map<String, dynamic>> syncedScans = [];
   final List<Map<String, dynamic>> syncedSales = [];
+  Map<String, dynamic>? savedRegister;
+  Map<String, dynamic>? postedHomework;
+  Map<String, dynamic>? postedNotice;
 
   List<http.Request> calls(String method, String path) => requests.where((r) => r.method == method && r.url.path == '/api$path').toList();
 
@@ -118,6 +121,41 @@ class FakeServer {
         return json({
           'results': [for (final s in sales) {'clientTxnId': s['clientTxnId'], 'ok': true, 'studentName': 'Ahmed Khan', 'flags': ['insufficient_balance']}],
         });
+      case ('GET', '/teacher/classes'):
+        return json({
+          'today': '2026-12-08',
+          'classes': [
+            {'id': 'g9', 'name': 'Grade 9', 'level': 9, 'is_class_teacher': true, 'student_count': 3, 'marked_today': savedRegister == null ? 0 : 3, 'absent_today': savedRegister == null ? 0 : 1},
+          ],
+        });
+      case ('GET', '/classes/g9/attendance'):
+        return json({
+          'classId': 'g9',
+          'className': 'Grade 9',
+          'date': '2026-12-08',
+          'holiday': null,
+          'taken': false,
+          'students': [
+            {'id': 's1', 'name': 'Ahmed Khan', 'admission_no': 'A-1', 'status': null, 'suggested': 'present', 'arrived_at': '2026-12-08T02:45:00Z', 'note': null},
+            {'id': 's2', 'name': 'Bilal Shah', 'admission_no': 'A-2', 'status': null, 'suggested': null, 'arrived_at': null, 'note': null},
+            {'id': 's3', 'name': 'Zainab Noor', 'admission_no': 'A-3', 'status': null, 'suggested': null, 'arrived_at': null, 'note': null},
+          ],
+        });
+      case ('PUT', '/classes/g9/attendance'):
+        savedRegister = body;
+        final absent = (body['records'] as List).where((r) => (r as Map)['status'] != 'present').length;
+        return json({'date': body['date'], 'saved': (body['records'] as List).length, 'parentsNotified': absent});
+      case ('GET', '/classes/g9/homework'):
+        return json([
+          if (postedHomework != null)
+            {'id': 'h1', 'subject': postedHomework!['subject'], 'title': postedHomework!['title'], 'details': null, 'assigned_on': '2026-12-08', 'due_on': postedHomework!['dueOn'], 'teacher_name': 'Rashid Ali', 'mine': true},
+        ]);
+      case ('POST', '/classes/g9/homework'):
+        postedHomework = body;
+        return json({'id': 'h1'}, 201);
+      case ('POST', '/notices'):
+        postedNotice = body;
+        return json({'id': 'n1'}, 201);
     }
     return json({'error': 'not_found', 'message': 'No route ${req.method} $path'}, 404);
   });

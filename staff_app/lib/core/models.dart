@@ -6,6 +6,7 @@ class StaffUser {
 
   bool get canScanAttendance => role == 'gate' || role == 'admin' || role == 'teacher';
   bool get canSell => role == 'canteen' || role == 'admin';
+  bool get canTeach => role == 'teacher' || role == 'admin';
 
   factory StaffUser.fromJson(Map<String, dynamic> j) => StaffUser(id: j['id'] as String, name: j['name'] as String, role: j['role'] as String);
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'role': role};

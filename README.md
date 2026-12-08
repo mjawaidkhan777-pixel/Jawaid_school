@@ -79,13 +79,18 @@ All routes are under `/api`.
 | Scans | `POST /scan`, `POST /scan/sync` (offline uploads), `GET /scanner/roster`, `GET /students/:id/scans` |
 | Wallet / POS | `GET /wallets/:id`, `PUT /wallets/:id/controls`, `POST /wallets/:id/topups`, `GET /pos/items`, `POST /pos/purchase`, `POST /pos/sync` |
 | Parent app | `GET /me/children`, `GET /me/invoices`, `POST /me/payments` (pay all), `GET /me/payments/:reference`, `GET /me/canteen-items`, `GET /me/notifications`, `POST /me/notifications/read`, `POST /me/devices`, `DELETE /me/devices/:token`, `POST /me/password` |
+| Teachers & classes | `GET /users?role=`, `GET /classes/:id/teachers`, `PUT /classes/:id/teachers` (admin), `GET /teacher/classes` |
+| Class register | `GET /classes/:id/attendance?date=`, `PUT /classes/:id/attendance`, `GET /students/:id/attendance?month=` |
+| Homework | `GET /classes/:id/homework`, `POST /classes/:id/homework`, `DELETE /homework/:id`, `GET /me/homework` |
+| Notices | `GET /notices`, `POST /notices`, `DELETE /notices/:id`, `GET /me/notices` |
+| School calendar | `GET /calendar?from=&to=`, `POST /calendar` (admin), `DELETE /calendar/:id` |
 | Demo only | `POST /dev/simulate-payment` (only when `ALLOW_DEMO_PAYMENTS=true`) |
 
 ## Project layout
 
 ```
 backend/
-  migrations/001_init.sql      database schema
+  migrations/*.sql             database schema (001 init … 005 academics)
   src/domain/siblingDiscount.ts discount engine (pure, fully unit-tested)
   src/domain/billing.ts        invoices + payments
   src/domain/wallet.ts         wallet + canteen purchase rules
@@ -103,7 +108,7 @@ docs/screenshots/              screenshots used in this README
 
 - Real gateway adapters (Raast merchant QR / 1Bill / JazzCash / Easypaisa accounts are needed from the school's bank)
 - Push worker delivering the `notifications` outbox via FCM, SMS or WhatsApp
-- Teacher app (homework, attendance by class, messages)
 - Push notifications through Firebase, and Urdu translation
 - Student photo upload; bulk import of students from Excel
-- Academics: timetable, homework, exams, report cards; transport GPS; HR and payroll
+- Academics: timetable, exams, results and report cards, syllabus, teacher–parent messaging; transport GPS; HR and payroll
+- Admin portal pages for the academic setup (assigning teachers to classes, calendar, notices)

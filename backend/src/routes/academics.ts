@@ -279,7 +279,9 @@ export default async function academicsRoutes(app: FastifyInstance) {
               u.full_name AS teacher_name, h.created_by = $2 AS mine
          FROM homework h LEFT JOIN users u ON u.id = h.created_by
         WHERE h.class_id = $1 AND h.due_on > CURRENT_DATE - 30
-        ORDER BY h.due_on DESC, h.created_at DESC`,
+        ORDER BY h.due_on < CURRENT_DATE,                                 -- upcoming first
+                 CASE WHEN h.due_on >= CURRENT_DATE THEN h.due_on END,    -- soonest first
+                 h.due_on DESC, h.created_at DESC`,
       [id, req.user.sub],
     );
     return rows;

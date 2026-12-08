@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
 import '../widgets/common.dart';
+import '../core/teaching.dart';
+import 'class_screen.dart';
 import 'device_screen.dart';
 import 'gate_screen.dart';
 import 'pos_screen.dart';
@@ -35,6 +37,12 @@ class HomeScreen extends StatelessWidget {
               style: const TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 20),
+            if (user.canTeach) ...[
+              const _MyClasses(),
+              const SizedBox(height: 20),
+              const Text('Scanning', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+            ],
             if (user.canScanAttendance)
               _ModeCard(
                 icon: Icons.directions_walk,
@@ -99,5 +107,95 @@ class _ModeCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The teacher's classes, with today's register at a glance.
+class _MyClasses extends StatefulWidget {
+  const _MyClasses();
+
+  @override
+  State<_MyClasses> createState() => _MyClassesState();
+}
+
+class _MyClassesState extends State<_MyClasses> {
+  late final Teaching _teaching = Teaching(AppScope.of(context).session.api);
+  Future<({String today, List<TeacherClass> classes})>? _data;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _data ??= _teaching.classes();
+  }
+
+  void _reload() {
+    setState(() {
+      _data = _teaching.classes();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('My classes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 10),
+      FutureBuilder(
+        future: _data,
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return Card(
+              child: ListTile(
+                leading: const Icon(Icons.wifi_off, color: badRed),
+                title: const Text('Could not load your classes'),
+                subtitle: const Text('Classes need an internet connection.'),
+                trailing: TextButton(onPressed: _reload, child: const Text('Retry')),
+              ),
+            );
+          }
+          final d = snap.data;
+          if (d == null) return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+          if (d.classes.isEmpty) {
+            return const Card(
+              child: ListTile(
+                leading: Icon(Icons.info_outline),
+                title: Text('No classes assigned yet'),
+                subtitle: Text('The school office assigns teachers to classes.'),
+              ),
+            );
+          }
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(children: [
+              for (final (i, c) in d.classes.indexed) ...[
+                if (i > 0) const Divider(height: 1, indent: 72),
+                ListTile(
+                  contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                  leading: CircleAvatar(
+                    radius: 24,
+                    backgroundColor: (c.registerDone ? okGreen : warnAmber).withValues(alpha: 0.12),
+                    child: Icon(c.registerDone ? Icons.fact_check_outlined : Icons.pending_actions_outlined, color: c.registerDone ? okGreen : warnAmber),
+                  ),
+                  title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  subtitle: Text(
+                    [
+                      '${c.studentCount} ${c.studentCount == 1 ? 'student' : 'students'}',
+                      if (c.isClassTeacher) 'class teacher',
+                      c.registerDone
+                          ? (c.absentToday == 0 ? 'register done, all in' : 'register done, ${c.absentToday} absent')
+                          : 'register not taken',
+                    ].join(' · '),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ClassScreen(teaching: _teaching, cls: c)));
+                    _reload();
+                  },
+                ),
+              ],
+            ]),
+          );
+        },
+      ),
+    ]);
   }
 }

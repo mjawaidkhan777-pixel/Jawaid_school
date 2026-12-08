@@ -44,7 +44,7 @@ class Session extends ChangeNotifier {
     final res = await api.post('/auth/login', {'schoolId': schoolId, 'email': email.trim(), 'password': password}) as Map<String, dynamic>;
     final u = StaffUser.fromJson(res['user'] as Map<String, dynamic>);
     if (!staffRoles.contains(u.role)) {
-      throw ApiException(403, 'role', 'This app is for gate, bus and canteen staff. Parents should use the School Parent app.');
+      throw ApiException(403, 'role', 'This app is for teachers, gate, bus and canteen staff. Parents should use the School Parent app.');
     }
     api.token = res['token'] as String;
     user = u;

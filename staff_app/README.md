@@ -1,13 +1,24 @@
 # School Staff app (Flutter)
 
-The scanner app for the gate, the school bus and the canteen. It reads the QR code on the
-student ID card. One codebase for Android phones and tablets, iPhone/iPad and the web.
+The app for school staff: the gate, the school bus and the canteen scan the QR code on the
+student ID card, and teachers take the class register, set homework and send notices. One codebase for Android phones and tablets, iPhone/iPad and the web.
 
 | Gate | Gate, no internet | Canteen: allergy | Canteen: daily limit | Canteen: paid |
 |---|---|---|---|---|
 | ![](../docs/screenshots/staff-app/1-gate.png) | ![](../docs/screenshots/staff-app/2-gate-offline.png) | ![](../docs/screenshots/staff-app/3-till-allergy.png) | ![](../docs/screenshots/staff-app/4-till-limit.png) | ![](../docs/screenshots/staff-app/5-till-paid.png) |
 
+| Teacher: my classes | Register (filled from gate scans) | Register saved | Set homework |
+|---|---|---|---|
+| ![](../docs/screenshots/staff-app/6-teacher-home.png) | ![](../docs/screenshots/staff-app/7-register.png) | ![](../docs/screenshots/staff-app/8-register-saved.png) | ![](../docs/screenshots/staff-app/9-set-homework.png) |
+
 ## What it does
+
+**Teaching** (teachers, admin)
+- "My classes" on the home screen: each class with its size and whether today's register is done (and how many are absent)
+- **Register:** one row per child with Present / Late / Absent / Leave and an optional note. Children who scanned in at the gate are already marked present, so the teacher only checks the rest; "Mark the other N present" does the common case in one tap. Past days can be opened and corrected; holidays are shown
+- Saving tells the parents of every child newly marked absent, late or on leave
+- **Homework:** pick a subject, write what to do, choose the due day ("Next school day", a weekday or any date). Parents of the class are told straight away. Teachers can remove their own homework
+- **Notice to parents:** a short notice to every family in the class
 
 **Gate & bus** (gate staff, teachers, admin)
 - Arrived / Left / Boarded bus / Got off bus, with the scanner's place (e.g. "Main gate", "Bus 4")
@@ -34,10 +45,10 @@ student ID card. One codebase for Android phones and tablets, iPhone/iPad and th
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api       # Android emulator, backend on your PC
 flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000/api
-flutter test                                                            # 9 tests, no backend needed
+flutter test                                                            # 11 tests, no backend needed
 ```
 
-Demo logins (password `Password123!`): `gate@demo.school`, `canteen@demo.school`, `admin@demo.school` (both modes).
+Demo logins (password `Password123!`): `gate@demo.school`, `canteen@demo.school`, `admin@demo.school` (both modes), `teacher@demo.school` (Grade 9 teacher; also `usman@` Grade 6 and `hina@` Grade 2).
 
 For the web build: `flutter build web --no-web-resources-cdn ...` and start the backend with `CORS_ORIGINS=http://localhost:<port>`.
 

@@ -241,4 +241,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Gate, bus and canteen scanner'), findsOneWidget);
   });
+
+  testWidgets('teacher takes the register, pre-filled from the gate', (tester) async {
+    final h = await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    expect(find.text('My classes'), findsOneWidget);
+    expect(find.textContaining('register not taken'), findsOneWidget);
+
+    await tester.tap(find.text('Grade 9'));
+    await settle(tester);
+    expect(find.textContaining('1 child scanned in at the gate'), findsOneWidget);
+    expect(find.text('Mark 2 more to save'), findsOneWidget);
+
+    // Zainab is absent; everyone else present.
+    final zainab = find.ancestor(of: find.text('Zainab Noor'), matching: find.byType(Padding)).first;
+    await tester.ensureVisible(find.descendant(of: zainab, matching: find.text('Absent')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: zainab, matching: find.text('Absent')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Mark the other 1 present'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark the other 1 present'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save register'));
+    await settle(tester);
+
+    final records = {for (final r in h.server.savedRegister!['records'] as List) (r as Map)['studentId']: r['status']};
+    expect(records, {'s1': 'present', 's2': 'present', 's3': 'absent'});
+    expect(find.text('Register saved. 1 family was told.'), findsOneWidget);
+  });
+
+  testWidgets('teacher sets homework and sends a class notice', (tester) async {
+    final h = await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    await tester.tap(find.text('Grade 9'));
+    await settle(tester);
+
+    await tester.tap(find.text('Homework'));
+    await settle(tester);
+    await tester.tap(find.text('Set homework'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mathematics'));
+    await tester.enterText(find.widgetWithText(TextField, 'What to do'), 'Exercise 4.2');
+    await tester.tap(find.textContaining('Send to parents'));
+    await settle(tester);
+    expect(h.server.postedHomework, containsPair('subject', 'Mathematics'));
+    expect(h.server.postedHomework, containsPair('title', 'Exercise 4.2'));
+    expect(find.text('Homework set. Parents have been told.'), findsOneWidget);
+    await settle(tester);
+    expect(find.text('Exercise 4.2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Send a notice to parents'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Museum trip');
+    await tester.enterText(find.widgetWithText(TextField, 'Message'), 'Friday, bring a packed lunch.');
+    await tester.tap(find.text('Send notice'));
+    await settle(tester);
+    expect(h.server.postedNotice, {'classId': 'g9', 'title': 'Museum trip', 'body': 'Friday, bring a packed lunch.'});
+  });
 }

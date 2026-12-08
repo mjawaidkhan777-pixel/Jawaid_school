@@ -10,6 +10,10 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 |---|---|---|---|
 | ![](../docs/screenshots/parent-app/05-child-attendance.png) | ![](../docs/screenshots/parent-app/06-child-card.png) | ![](../docs/screenshots/parent-app/09-alerts.png) | ![](../docs/screenshots/parent-app/10-account.png) |
 
+| Homework | Class attendance | School calendar | Notice board |
+|---|---|---|---|
+| ![](../docs/screenshots/parent-app/11-homework.png) | ![](../docs/screenshots/parent-app/12-attendance.png) | ![](../docs/screenshots/parent-app/13-calendar.png) | ![](../docs/screenshots/parent-app/14-notices.png) |
+
 ## Design
 
 - **The school's own look.** The school's name, logo, motto and brand colour come from the server (`GET /api/auth/config`), so each school sees its own app. The colour is set in the admin settings; there is nothing to change in the app. It is cached, so the app still shows the right branding offline.
@@ -26,7 +30,11 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 - **Child:** canteen wallet, top-up, recent purchases (offline sales and flags shown), gate and bus history
 - **Wallet controls:** daily limit, PIN above an amount, block whole categories (e.g. soft drinks) or single items; shows allergy protection
 - **Lost card:** block it instantly; it stops working at the gate, bus and canteen
-- **Alerts:** attendance, purchases, vouchers and payments
+- **Homework:** what is due, grouped by day ("Due today", "Due tomorrow", …), per child or all children; last week's work stays visible
+- **Class attendance:** the year's attendance % with present / absent / late / leave counts, a month calendar coloured by day, and the days to note with the teacher's remarks
+- **School calendar:** holidays, exams, events and parent–teacher meetings
+- **Notice board:** school-wide and class notices, pinned ones first
+- **Alerts:** attendance (gate and class register), homework, purchases, vouchers and payments
 - **Account:** call or email the school office, change password, sign out
 
 Security: the login token is kept in the phone's secure storage (Android Keystore / iOS Keychain); staff accounts are refused; signing out clears it.
@@ -60,4 +68,4 @@ Before publishing: set the app ID (`pk.school.parent_app`) to the school's own, 
 
 - Push notifications (Firebase): the backend already stores device tokens (`POST /api/me/devices`) and keeps an outbox of alerts; the app needs a Firebase project to register for them.
 - Urdu translation and right-to-left layout.
-- Homework, timetable, results and teacher messaging (they arrive with the academics module).
+- Timetable, results / report cards, syllabus and teacher messaging (the next academics phase).
