@@ -837,7 +837,7 @@ class _LearningCard extends StatelessWidget {
                     Icons.workspace_premium_rounded,
                     color: Color(0xFFE11D48),
                   )
-                : GradeBadge(latest.grade),
+                : GradeBadge(latest.grade, percent: latest.percent),
             title: Text(
               latest == null ? 'Results' : '${latest.name} results',
               style: const TextStyle(fontWeight: FontWeight.w700),

@@ -72,6 +72,20 @@ export default async function academicsRoutes(app: FastifyInstance) {
     return rows;
   });
 
+  /** Every class with its size and teachers, for the office's "Classes & teachers" page. */
+  app.get('/class-teachers', admin, async (req) => {
+    const { rows } = await app.db.query(
+      `SELECT c.id, c.name, c.level,
+              (SELECT count(*)::int FROM students s WHERE s.class_id = c.id AND s.status = 'active') AS students,
+              coalesce((SELECT json_agg(json_build_object('id', u.id, 'name', u.full_name, 'email', u.email, 'isClassTeacher', ct.is_class_teacher)
+                                  ORDER BY ct.is_class_teacher DESC, u.full_name)
+                          FROM class_teachers ct JOIN users u ON u.id = ct.user_id WHERE ct.class_id = c.id), '[]') AS teachers
+         FROM classes c WHERE c.school_id = $1 ORDER BY c.level, c.name`,
+      [req.user.schoolId],
+    );
+    return rows;
+  });
+
   app.get('/classes/:id/teachers', admin, async (req) => {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
     await assertClassAccess(req.user, id);
@@ -388,6 +402,15 @@ export default async function academicsRoutes(app: FastifyInstance) {
       [req.user.schoolId],
     );
     return rows;
+  });
+
+  /** Pin or unpin a notice (admin): pinned notices stay at the top of the board. */
+  app.patch('/notices/:id', admin, async (req) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const b = z.object({ pinned: z.boolean() }).parse(req.body);
+    const { rows } = await app.db.query('UPDATE notices SET pinned = $3 WHERE id = $1 AND school_id = $2 RETURNING id, pinned', [id, req.user.schoolId, b.pinned]);
+    if (!rows[0]) throw notFound('Notice');
+    return rows[0];
   });
 
   app.delete('/notices/:id', teacher, async (req, reply) => {

@@ -10,11 +10,19 @@ String _err(Object e) => e is ApiException ? e.message : 'Something went wrong. 
 
 const _subjects = ['English', 'Urdu', 'Mathematics', 'Science', 'Physics', 'Chemistry', 'Biology', 'Islamiyat', 'Social Studies', 'Computer'];
 
-Color gradeColor(String? g) => switch (g) {
-      'A1' || 'A' => okGreen,
+/// Grade colour; a school's own grade names are coloured by the score behind them.
+Color gradeColor(String? g, [double? percent]) => switch (g) {
+      'A1' || 'A*' || 'A+' || 'A' => okGreen,
       'B' || 'C' => const Color(0xFF2563EB),
       'D' || 'E' => warnAmber,
-      'F' => badRed,
+      'F' || 'U' => badRed,
+      _ when percent != null => percent >= 70
+          ? okGreen
+          : percent >= 50
+              ? const Color(0xFF2563EB)
+              : percent >= 33
+                  ? warnAmber
+                  : badRed,
       _ => Colors.black45,
     };
 
@@ -363,7 +371,7 @@ class _ResultRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = gradeColor(s.grade);
+    final c = gradeColor(s.grade, s.percent);
     return ListTile(
       onTap: onTap,
       leading: CircleAvatar(

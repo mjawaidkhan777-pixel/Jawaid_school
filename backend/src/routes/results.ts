@@ -4,7 +4,7 @@ import { withTx } from '../db/pool.js';
 import { audit } from '../lib/events.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import type { AuthUser } from '../app.js';
-import { classResults, DEFAULT_PASS_PERCENT, DEFAULT_SCALE, ordinal, type Mark, type Paper } from '../domain/results.js';
+import { classResults, DEFAULT_PASS_PERCENT, DEFAULT_SCALE, ordinal, scaleProblem, type GradeBand, type Grading, type Mark, type Paper } from '../domain/results.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const marksNum = z.number().min(0).max(9999).multipleOf(0.5);
@@ -81,8 +81,20 @@ export default async function resultsRoutes(app: FastifyInstance) {
     if (publishedAt) throw conflict('exam_published', 'Results are published. Ask the office to unpublish them to make changes.');
   };
 
+  /** The school's grading scale, or the board scale when it has not set one. */
+  async function gradingOf(schoolId: string): Promise<Grading & { custom: boolean }> {
+    const { rows } = await app.db.query<{ grading_scale: GradeBand[] | null; pass_percent: string }>(
+      'SELECT grading_scale, pass_percent FROM schools WHERE id = $1',
+      [schoolId],
+    );
+    const r = rows[0];
+    const scale = r?.grading_scale?.length ? [...r.grading_scale].sort((a, b) => b.min - a.min) : DEFAULT_SCALE;
+    return { scale, passPercent: r ? Number(r.pass_percent) : DEFAULT_PASS_PERCENT, custom: !!r?.grading_scale?.length };
+  }
+
   /** Every student's result for one class in one exam. */
-  async function classSheet(examId: string, classId: string) {
+  async function classSheet(schoolId: string, examId: string, classId: string) {
+    const grading = await gradingOf(schoolId);
     const papers = await app.db.query<{ id: string; subject: string; max_marks: string; pass_marks: string | null; held_on: string | null }>(
       `SELECT id, subject, max_marks, pass_marks, held_on::text AS held_on FROM exam_papers
         WHERE exam_id = $1 AND class_id = $2 ORDER BY held_on NULLS LAST, subject`,
@@ -107,8 +119,8 @@ export default async function resultsRoutes(app: FastifyInstance) {
     const domainMarks: Mark[] = marks.rows.map((m) => ({
       paperId: m.paper_id, studentId: m.student_id, obtained: m.obtained === null ? null : Number(m.obtained), absent: m.absent,
     }));
-    const results = classResults(domainPapers, students.rows.map((s) => s.id), domainMarks);
-    return { papers: papers.rows, students: students.rows, marks: marks.rows, results };
+    const results = classResults(domainPapers, students.rows.map((s) => s.id), domainMarks, grading.scale, grading.passPercent);
+    return { papers: papers.rows, students: students.rows, marks: marks.rows, results, grading };
   }
 
   // ------------------------------------------------------------ exams (admin)
@@ -212,7 +224,7 @@ export default async function resultsRoutes(app: FastifyInstance) {
     const { id, examId } = z.object({ id: z.uuid(), examId: z.uuid() }).parse(req.params);
     const cls = await assertClassAccess(req.user, id);
     const exam = await getExam(req.user.schoolId, examId);
-    const sheet = await classSheet(examId, id);
+    const sheet = await classSheet(req.user.schoolId, examId, id);
     const remarks = await app.db.query<{ student_id: string; remark: string }>(
       'SELECT student_id, remark FROM report_remarks WHERE exam_id = $1 AND student_id = ANY($2::uuid[])',
       [examId, sheet.students.map((s) => s.id)],
@@ -371,7 +383,7 @@ export default async function resultsRoutes(app: FastifyInstance) {
     );
     const cards = [];
     for (const e of exams.rows) {
-      const sheet = await classSheet(e.id, e.class_id);
+      const sheet = await classSheet(req.user.schoolId, e.id, e.class_id);
       const r = sheet.results.find((x) => x.studentId === id)!;
       const ranked = sheet.results.filter((x) => x.position !== null).length;
       cards.push({
@@ -401,7 +413,7 @@ export default async function resultsRoutes(app: FastifyInstance) {
       [id, examId],
     );
     const classId = sat.rows[0]?.class_id ?? s.class_id;
-    const sheet = await classSheet(examId, classId);
+    const sheet = await classSheet(req.user.schoolId, examId, classId);
     const r = sheet.results.find((x) => x.studentId === id);
     if (!r || r.maxMarks === 0) throw notFound('Report card');
     const meta = await app.db.query<{ class_name: string; class_teacher: string | null; remark: string | null; remark_by: string | null; school: string; motto: string | null }>(
@@ -443,9 +455,45 @@ export default async function resultsRoutes(app: FastifyInstance) {
         days, present: counts.present ?? 0, absent: counts.absent ?? 0, late: counts.late ?? 0, leave: counts.leave ?? 0,
         percent: days ? Math.round((attended / days) * 1000) / 10 : null,
       },
-      gradingScale: DEFAULT_SCALE,
-      passPercent: DEFAULT_PASS_PERCENT,
+      gradingScale: sheet.grading.scale,
+      passPercent: sheet.grading.passPercent,
     };
+  });
+
+  // ------------------------------------------------------------ grading scale
+
+  app.get('/settings/grading', teacher, async (req) => {
+    const g = await gradingOf(req.user.schoolId);
+    return { scale: g.scale, passPercent: g.passPercent, custom: g.custom, boardScale: DEFAULT_SCALE, boardPassPercent: DEFAULT_PASS_PERCENT };
+  });
+
+  /** Sets the school's own scale; `scale: null` goes back to the board scale. Applies to every report card, old ones too. */
+  app.put('/settings/grading', admin, async (req) => {
+    const b = z
+      .object({
+        scale: z
+          .array(z.object({ grade: z.string().trim().min(1).max(4), min: z.number().min(0).max(100), label: z.string().trim().min(1).max(30) }))
+          .nullable(),
+        passPercent: z.number().min(0).max(100),
+      })
+      .parse(req.body);
+    if (b.scale) {
+      const problem = scaleProblem(b.scale);
+      if (problem) throw badRequest('bad_scale', problem);
+    }
+    const before = await gradingOf(req.user.schoolId);
+    const scale = b.scale ? [...b.scale].sort((x, y) => y.min - x.min) : null;
+    await app.db.query('UPDATE schools SET grading_scale = $2, pass_percent = $3 WHERE id = $1', [
+      req.user.schoolId,
+      scale ? JSON.stringify(scale) : null,
+      b.passPercent,
+    ]);
+    await audit(app.db, {
+      schoolId: req.user.schoolId, actorId: req.user.sub, action: 'grading.update', entity: 'schools', entityId: req.user.schoolId,
+      before: { scale: before.custom ? before.scale : null, passPercent: before.passPercent }, after: { scale, passPercent: b.passPercent },
+    });
+    const g = await gradingOf(req.user.schoolId);
+    return { scale: g.scale, passPercent: g.passPercent, custom: g.custom };
   });
 
   // ------------------------------------------------------------ syllabus

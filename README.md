@@ -13,6 +13,10 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **Exams: marking progress and publishing** | **Printable report card** |
 |---|---|
 | ![Exams](docs/screenshots/6-exams.png) | ![Report card](docs/screenshots/7-report-card.png) |
+| **Classes & teachers** | **The school's own grading scale** |
+| ![Classes and teachers](docs/screenshots/8-classes-teachers.png) | ![Grading scale](docs/screenshots/9-grading-scale.png) |
+| **School calendar** | **Notice board** |
+| ![School calendar](docs/screenshots/10-school-calendar.png) | ![Notice board](docs/screenshots/11-notice-board.png) |
 
 ![Student ID card](docs/screenshots/5-student-id-card.png)
 
@@ -40,6 +44,10 @@ React + Vite web app for admin and accounts staff (`portal/`):
 - **Fee setup:** fee grid by class, which fee types get the sibling discount, classes
 - **Sibling discount:** the full rule editor with a live 4-child example and history
 - **Exams & results:** create exams, see marking progress class by class, publish results to parents (or unpublish to correct), and print report cards for a whole class (one A4 page each, with the school logo and signature lines)
+- **Classes & teachers:** who teaches each class and who is the class teacher (ticks and one radio button), add a teacher account, and a warning for any class without a class teacher
+- **Grading scale:** start from the Pakistani board scale (A1 from 80%, pass 33%) or set the school's own grades and pass mark; problems are shown while typing and a "Try it" box shows the grade for any score
+- **School calendar:** holidays, exams, meetings and events by month; parents see them in their app
+- **Notice board:** send a notice to the whole school or one class, pin important ones to the top, remove old ones
 - **Canteen items** and the **audit log**
 
 ## Run it
@@ -85,10 +93,11 @@ All routes are under `/api`.
 | Scans | `POST /scan`, `POST /scan/sync` (offline uploads), `GET /scanner/roster`, `GET /students/:id/scans` |
 | Wallet / POS | `GET /wallets/:id`, `PUT /wallets/:id/controls`, `POST /wallets/:id/topups`, `GET /pos/items`, `POST /pos/purchase`, `POST /pos/sync` |
 | Parent app | `GET /me/children`, `GET /me/invoices`, `POST /me/payments` (pay all), `GET /me/payments/:reference`, `GET /me/canteen-items`, `GET /me/notifications`, `POST /me/notifications/read`, `POST /me/devices`, `DELETE /me/devices/:token`, `POST /me/password` |
-| Teachers & classes | `GET /users?role=`, `GET /classes/:id/teachers`, `PUT /classes/:id/teachers` (admin), `GET /teacher/classes` |
+| Teachers & classes | `GET /users?role=`, `GET /classes/:id/teachers`, `PUT /classes/:id/teachers` (admin), `GET /class-teachers` (admin overview), `GET /teacher/classes` |
+| Grading scale | `GET /settings/grading`, `PUT /settings/grading` (admin; `scale: null` returns to the board scale) |
 | Class register | `GET /classes/:id/attendance?date=`, `PUT /classes/:id/attendance`, `GET /students/:id/attendance?month=` |
 | Homework | `GET /classes/:id/homework`, `POST /classes/:id/homework`, `DELETE /homework/:id`, `GET /me/homework` |
-| Notices | `GET /notices`, `POST /notices`, `DELETE /notices/:id`, `GET /me/notices` |
+| Notices | `GET /notices`, `POST /notices`, `PATCH /notices/:id` (pin, admin), `DELETE /notices/:id`, `GET /me/notices` |
 | Exams & results | `GET /exams`, `POST /exams`, `GET /exams/:id/progress`, `POST /exams/:id/publish`, `POST /exams/:id/unpublish`, `DELETE /exams/:id`, `GET /classes/:id/exams/:examId`, `POST /classes/:id/exams/:examId/papers`, `DELETE /papers/:id`, `GET /papers/:id/marks`, `PUT /papers/:id/marks`, `PUT /exams/:id/remarks/:studentId` |
 | Report cards | `GET /students/:id/report-cards`, `GET /students/:id/report-cards/:examId` (parents see published ones only) |
 | Syllabus | `GET /classes/:id/syllabus`, `POST /classes/:id/syllabus`, `PATCH /syllabus/:id`, `DELETE /syllabus/:id`, `GET /students/:id/syllabus` |
@@ -99,7 +108,7 @@ All routes are under `/api`.
 
 ```
 backend/
-  migrations/*.sql             database schema (001 init … 006 results)
+  migrations/*.sql             database schema (001 init … 007 grading)
   src/domain/siblingDiscount.ts discount engine (pure, fully unit-tested)
   src/domain/billing.ts        invoices + payments
   src/domain/wallet.ts         wallet + canteen purchase rules
@@ -121,4 +130,3 @@ docs/screenshots/              screenshots used in this README
 - Push notifications through Firebase, and Urdu translation
 - Student photo upload; bulk import of students from Excel
 - Academics: timetable, teacher–parent messaging, report card PDF download in the parent app; transport GPS; HR and payroll
-- Admin portal pages for the academic setup (assigning teachers to classes, calendar, notices) and the school's own grading scale

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classResults, gradeFor, ordinal, type Mark, type Paper } from '../src/domain/results.js';
+import { classResults, gradeFor, ordinal, scaleProblem, type Mark, type Paper } from '../src/domain/results.js';
 
 const papers: Paper[] = [
   { id: 'eng', subject: 'English', maxMarks: 100 },
@@ -63,5 +63,29 @@ describe('class results', () => {
     const [r] = classResults(papers, ['ali'], []);
     expect(r).toMatchObject({ percent: null, grade: null, passed: null, complete: false, position: null });
     expect(r.subjects[0]).toMatchObject({ classAverage: null, highest: null });
+  });
+});
+
+describe("a school's own scale", () => {
+  const scale = [
+    { grade: 'A+', min: 90, label: 'Exceptional' },
+    { grade: 'A', min: 75, label: 'Very good' },
+    { grade: 'B', min: 50, label: 'Satisfactory' },
+    { grade: 'U', min: 0, label: 'Ungraded' },
+  ];
+
+  it('grades and passes by the school rules', () => {
+    const [r] = classResults(papers, ['ali'], [mark('eng', 'ali', 92), mark('math', 'ali', 30)], scale, 50);
+    expect(r.subjects[0]).toMatchObject({ grade: 'A+', passed: true });
+    expect(r.subjects[1]).toMatchObject({ percent: 40, grade: 'U', passed: false }); // 40% passes the board but not this school
+    expect(r).toMatchObject({ percent: 69.7, grade: 'B', gradeLabel: 'Satisfactory', passed: false });
+  });
+
+  it('explains what is wrong with a scale', () => {
+    expect(scaleProblem(scale)).toBeNull();
+    expect(scaleProblem(scale.slice(0, 1))).toMatch(/between 2 and 12/);
+    expect(scaleProblem([...scale, { grade: 'a', min: 60, label: 'x' }])).toMatch(/used once/);
+    expect(scaleProblem([...scale, { grade: 'C', min: 75, label: 'x' }])).toMatch(/same percentage/);
+    expect(scaleProblem(scale.slice(0, 3))).toMatch(/0%/);
   });
 });

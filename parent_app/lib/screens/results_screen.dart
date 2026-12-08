@@ -261,7 +261,7 @@ class _LatestCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                GradeBadge(s.grade, size: 64, onDark: true),
+                GradeBadge(s.grade, size: 64, onDark: true, percent: s.percent),
               ],
             ),
             if (s.gradeLabel != null) ...[
@@ -331,7 +331,7 @@ class _ResultRow extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     onTap: onTap,
     contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
-    leading: GradeBadge(s.grade),
+    leading: GradeBadge(s.grade, percent: s.percent),
     title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
     subtitle: Text(
       [
@@ -496,13 +496,13 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: tint(
-                              gradeColor(b.grade),
+                              gradeColor(b.grade, b.min),
                               b.grade == r.grade ? 0.18 : 0.07,
                             ),
                             borderRadius: BorderRadius.circular(Radii.pill),
                             border: b.grade == r.grade
                                 ? Border.all(
-                                    color: gradeColor(b.grade),
+                                    color: gradeColor(b.grade, b.min),
                                     width: 1.5,
                                   )
                                 : null,
@@ -514,7 +514,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
-                              color: gradeColor(b.grade),
+                              color: gradeColor(b.grade, b.min),
                               fontFeatures: tabular,
                             ),
                           ),
@@ -634,7 +634,7 @@ class _Header extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    GradeBadge(r.grade, size: 70),
+                    GradeBadge(r.grade, size: 70, percent: r.percent),
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
@@ -710,7 +710,9 @@ class _SubjectRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = subjectStyle(s.subject);
-    final c = s.passed == false ? AppColors.danger : gradeColor(s.grade);
+    final c = s.passed == false
+        ? AppColors.danger
+        : gradeColor(s.grade, s.percent);
     final score = s.absent
         ? 'Absent'
         : s.obtained == null
@@ -779,7 +781,7 @@ class _SubjectRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          GradeBadge(s.grade, size: 40),
+          GradeBadge(s.grade, size: 40, percent: s.percent),
         ],
       ),
     );

@@ -80,6 +80,7 @@ export function classResults(
   studentIds: string[],
   marks: Mark[],
   scale: GradeBand[] = DEFAULT_SCALE,
+  passPercent: number = DEFAULT_PASS_PERCENT,
 ): StudentResult[] {
   const byKey = new Map(marks.map((m) => [`${m.paperId}:${m.studentId}`, m]));
 
@@ -111,7 +112,7 @@ export function classResults(
       }
       const score = m!.absent ? 0 : (m!.obtained as number);
       const percent = round1((score / p.maxMarks) * 100);
-      const passMarks = p.passMarks ?? (p.maxMarks * DEFAULT_PASS_PERCENT) / 100;
+      const passMarks = p.passMarks ?? (p.maxMarks * passPercent) / 100;
       const passed = !m!.absent && score >= passMarks;
       if (!passed) passedAll = false;
       obtained += score;
@@ -144,6 +145,26 @@ export function classResults(
     const s = paperStats.get(paperId)!;
     return { classAverage: s.average, highest: s.highest };
   }
+}
+
+export interface Grading {
+  scale: GradeBand[];
+  passPercent: number;
+}
+
+/**
+ * Checks a school's own scale. Returns a problem in plain words, or null when it is usable:
+ * 2–12 grades, unique names, unique lowest marks between 0 and 100, and one grade starting at 0%.
+ */
+export function scaleProblem(scale: GradeBand[]): string | null {
+  if (scale.length < 2 || scale.length > 12) return 'Use between 2 and 12 grades';
+  const names = scale.map((b) => b.grade.trim().toLowerCase());
+  if (names.some((n) => !n)) return 'Every grade needs a name';
+  if (new Set(names).size !== names.length) return 'Each grade name can be used once';
+  if (scale.some((b) => !(b.min >= 0 && b.min <= 100))) return 'Lowest marks must be between 0 and 100';
+  if (new Set(scale.map((b) => b.min)).size !== scale.length) return 'Two grades start at the same percentage';
+  if (!scale.some((b) => b.min === 0)) return 'One grade must start at 0% so every score gets a grade';
+  return null;
 }
 
 /** "1st", "2nd", "3rd", "11th", "22nd" */

@@ -836,3 +836,51 @@ describe('results: exams, marks, report cards, syllabus', () => {
     expect((await call('PATCH', `/syllabus/${t1}`, 'teacher', { done: false })).body.doneOn).toBeNull();
   });
 });
+
+describe('office setup: grading scale, classes & teachers, pinned notices', () => {
+  it("uses the school's own grading scale on report cards", async () => {
+    const g = await call('GET', '/settings/grading', 'teacher');
+    expect(g.body).toMatchObject({ custom: false, passPercent: 33 });
+    expect(g.body.scale[0]).toMatchObject({ grade: 'A1', min: 80 });
+
+    expect((await call('PUT', '/settings/grading', 'teacher', { scale: null, passPercent: 40 })).status).toBe(403);
+    const bad = await call('PUT', '/settings/grading', 'admin', { scale: [{ grade: 'A', min: 50, label: 'Good' }, { grade: 'B', min: 10, label: 'Low' }], passPercent: 40 });
+    expect(bad.body).toMatchObject({ error: 'bad_scale', message: 'One grade must start at 0% so every score gets a grade' });
+
+    const scale = [
+      { grade: 'U', min: 0, label: 'Ungraded' },
+      { grade: 'A*', min: 90, label: 'Exceptional' },
+      { grade: 'A', min: 80, label: 'Excellent' },
+      { grade: 'B', min: 60, label: 'Good' },
+    ];
+    const put = await call('PUT', '/settings/grading', 'admin', { scale, passPercent: 50 });
+    expect(put.status).toBe(200);
+    expect(put.body.scale.map((b: any) => b.grade)).toEqual(['A*', 'A', 'B', 'U']); // stored best first
+
+    // Ahmed: English 88/100, Maths 66/75 -> 154/175 = 88%.
+    const card = await call('GET', `/students/${ids.ahmed}/report-cards/${ids.exam}`, 'parent');
+    expect(card.body.total).toMatchObject({ percent: 88, grade: 'A', gradeLabel: 'Excellent' });
+    expect(card.body.passPercent).toBe(50);
+    expect(card.body.gradingScale).toHaveLength(4);
+
+    expect((await call('PUT', '/settings/grading', 'admin', { scale: null, passPercent: 33 })).body).toMatchObject({ custom: false });
+    expect((await call('GET', `/students/${ids.ahmed}/report-cards/${ids.exam}`, 'parent')).body.total.grade).toBe('A1');
+  });
+
+  it('lists classes with their teachers for the office', async () => {
+    const r = await call('GET', '/class-teachers', 'admin');
+    expect(r.status).toBe(200);
+    const g9 = r.body.find((c: any) => c.name === 'Grade 9');
+    expect(g9).toMatchObject({ students: 2, teachers: [{ name: 'Ayesha Malik', isClassTeacher: true }] });
+    expect(r.body.find((c: any) => c.name === 'Grade 2').teachers).toEqual([]);
+    expect((await call('GET', '/class-teachers', 'teacher')).status).toBe(403);
+  });
+
+  it('pins and unpins notices', async () => {
+    const list = await call('GET', '/notices', 'admin');
+    const trip = list.body.find((n: any) => n.title === 'Grade 9 trip');
+    expect((await call('PATCH', `/notices/${trip.id}`, 'teacher', { pinned: true })).status).toBe(403);
+    expect((await call('PATCH', `/notices/${trip.id}`, 'admin', { pinned: true })).body.pinned).toBe(true);
+    expect((await call('GET', '/me/notices', 'parent')).body.map((n: any) => n.title)).toEqual(['Grade 9 trip', 'Winter uniform']);
+  });
+});

@@ -1,15 +1,20 @@
+import { Fragment } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { session } from '../lib/api';
 
-const NAV: { to: string; label: string; icon: string; roles: string[] }[] = [
+const NAV: { to: string; label: string; icon: string; roles: string[]; section?: string }[] = [
   { to: '/', label: 'Dashboard', icon: '▦', roles: ['admin', 'accountant'] },
   { to: '/families', label: 'Families', icon: '⌂', roles: ['admin', 'accountant'] },
   { to: '/students', label: 'Students & cards', icon: '☺', roles: ['admin', 'accountant'] },
-  { to: '/billing', label: 'Fee vouchers', icon: '₨', roles: ['admin', 'accountant'] },
+  { section: 'Fees', to: '/billing', label: 'Fee vouchers', icon: '₨', roles: ['admin', 'accountant'] },
   { to: '/fees', label: 'Fee setup', icon: '≡', roles: ['admin', 'accountant'] },
   { to: '/sibling-discount', label: 'Sibling discount', icon: '%', roles: ['admin', 'accountant'] },
+  { section: 'Academics', to: '/class-teachers', label: 'Classes & teachers', icon: '☷', roles: ['admin'] },
   { to: '/exams', label: 'Exams & results', icon: '✎', roles: ['admin'] },
-  { to: '/canteen', label: 'Canteen items', icon: '☕', roles: ['admin'] },
+  { to: '/grading', label: 'Grading scale', icon: '★', roles: ['admin'] },
+  { to: '/calendar', label: 'School calendar', icon: '▤', roles: ['admin'] },
+  { to: '/notices', label: 'Notice board', icon: '✉', roles: ['admin'] },
+  { section: 'School', to: '/canteen', label: 'Canteen items', icon: '☕', roles: ['admin'] },
   { to: '/audit', label: 'Audit log', icon: '⎘', roles: ['admin'] },
 ];
 
@@ -29,10 +34,13 @@ export default function Layout() {
         </div>
         <nav>
           {NAV.filter((n) => user && n.roles.includes(user.role)).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
-              <span className="nav-icon" aria-hidden>{n.icon}</span>
-              {n.label}
-            </NavLink>
+            <Fragment key={n.to}>
+              {n.section && <div className="nav-section">{n.section}</div>}
+              <NavLink to={n.to} end={n.to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
+                <span className="nav-icon" aria-hidden>{n.icon}</span>
+                {n.label}
+              </NavLink>
+            </Fragment>
           ))}
         </nav>
         <div className="sidebar-foot">

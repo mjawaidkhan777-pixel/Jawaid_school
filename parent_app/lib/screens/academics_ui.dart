@@ -603,12 +603,21 @@ class EventRow extends StatelessWidget {
   }
 }
 
-/// Colour for a grade: greens at the top, red for a fail.
-Color gradeColor(String? grade) => switch (grade) {
-  'A1' || 'A' => AppColors.success,
+/// Colour for a grade: greens at the top, red for a fail. Schools may name their
+/// own grades, so an unknown name is coloured by the [percent] it stands for.
+Color gradeColor(String? grade, [double? percent]) => switch (grade) {
+  'A1' || 'A*' || 'A+' || 'A' => AppColors.success,
   'B' || 'C' => AppColors.info,
   'D' || 'E' => AppColors.warning,
-  'F' => AppColors.danger,
+  'F' || 'U' => AppColors.danger,
+  _ when percent != null =>
+    percent >= 70
+        ? AppColors.success
+        : percent >= 50
+        ? AppColors.info
+        : percent >= 33
+        ? AppColors.warning
+        : AppColors.danger,
   _ => AppColors.muted,
 };
 
@@ -633,14 +642,18 @@ class GradeBadge extends StatelessWidget {
     super.key,
     this.size = 44,
     this.onDark = false,
+    this.percent,
   });
   final String? grade;
   final double size;
   final bool onDark;
 
+  /// The score behind the grade, used to colour grade names the app does not know.
+  final double? percent;
+
   @override
   Widget build(BuildContext context) {
-    final c = gradeColor(grade);
+    final c = gradeColor(grade, percent);
     return Container(
       width: size,
       height: size,

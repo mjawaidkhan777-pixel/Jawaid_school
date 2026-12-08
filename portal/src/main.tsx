@@ -16,6 +16,10 @@ import SiblingDiscount from './pages/SiblingDiscount';
 import Canteen from './pages/Canteen';
 import Audit from './pages/Audit';
 import Exams from './pages/Exams';
+import ClassTeachers from './pages/ClassTeachers';
+import SchoolCalendar from './pages/SchoolCalendar';
+import NoticeBoard from './pages/NoticeBoard';
+import Grading from './pages/Grading';
 import ReportCards from './pages/ReportCards';
 import './styles.css';
 
@@ -40,6 +44,10 @@ createRoot(document.getElementById('root')!).render(
           <Route path="sibling-discount" element={<SiblingDiscount />} />
           <Route path="canteen" element={<Canteen />} />
           <Route path="exams" element={<Exams />} />
+          <Route path="class-teachers" element={<ClassTeachers />} />
+          <Route path="calendar" element={<SchoolCalendar />} />
+          <Route path="notices" element={<NoticeBoard />} />
+          <Route path="grading" element={<Grading />} />
           <Route path="exams/:examId/classes/:classId/report-cards" element={<ReportCards />} />
           <Route path="audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />

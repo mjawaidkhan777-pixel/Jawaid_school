@@ -282,3 +282,36 @@ fieldset.bare { border: 0; padding: 0; margin: 0; display: flex; flex-direction:
 }
 
 .exams-layout .table td:first-child { white-space: nowrap; }
+
+/* ---------- sidebar sections */
+.nav-section { font-size: 10.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: rgba(255, 255, 255, 0.45); padding: 14px 12px 4px; }
+
+/* ---------- academic setup pages */
+.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.seg label { border: 1px solid #cfd6e0; border-radius: 999px; padding: 6px 14px; cursor: pointer; font-weight: 550; font-size: 13.5px; }
+.seg label.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:focus-within { outline: 2px solid var(--info); outline-offset: 2px; }
+.cal-month h4 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.cal-month:first-of-type h4 { margin-top: 0; }
+.cal-list { list-style: none; margin: 0; padding: 0; }
+.cal-list li { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-2); }
+.cal-date { text-align: center; background: var(--line-2); border-radius: 10px; padding: 4px 0; }
+.cal-date strong { display: block; font-size: 18px; line-height: 1.1; }
+.cal-date span { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+.notice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.notice-list li { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.notice-list li.pinned { border-color: #f1d18a; background: #fffbef; }
+.notice-list p { margin: 6px 0; white-space: pre-line; color: var(--ink-2); }
+.notice-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.notice-top strong { margin-right: 4px; }
+.notice-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.grading-table input { width: 100%; }
+.grading-table .w-grade { width: 64px; font-weight: 700; text-align: center; }
+input.w-num { width: 90px; }
+.grading-table input.w-num { width: 68px; }
+.grading-table td:nth-child(3) { white-space: nowrap; }
+.grading-table td:nth-child(4) { width: 100%; min-width: 150px; }
+.grade-preview { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0 12px; }
+.grade-preview strong { font-size: 30px; min-width: 48px; text-align: center; color: var(--accent); }
