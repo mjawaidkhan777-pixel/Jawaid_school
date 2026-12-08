@@ -1,0 +1,95 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../api/api_client.dart';
+import '../api/models.dart';
+
+/// Where the login token is kept. Production uses the phone's secure storage
+/// (Android Keystore / iOS Keychain); tests use [MemoryTokenStore].
+abstract class TokenStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+class SecureTokenStore implements TokenStore {
+  const SecureTokenStore();
+  static const _storage = FlutterSecureStorage();
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+  @override
+  Future<void> write(String key, String value) => _storage.write(key: key, value: value);
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+class MemoryTokenStore implements TokenStore {
+  final Map<String, String> data = {};
+  @override
+  Future<String?> read(String key) async => data[key];
+  @override
+  Future<void> write(String key, String value) async => data[key] = value;
+  @override
+  Future<void> delete(String key) async => data.remove(key);
+}
+
+/// Login state for the whole app.
+class Session extends ChangeNotifier {
+  Session({required this.api, required this.store}) {
+    api.onUnauthorized = () => signOut();
+  }
+
+  final ApiClient api;
+  final TokenStore store;
+  SessionUser? user;
+  bool restoring = true;
+
+  static const _tokenKey = 'token';
+  static const _userKey = 'user';
+
+  bool get signedIn => user != null && api.token != null;
+
+  Future<void> restore() async {
+    try {
+      final token = await store.read(_tokenKey);
+      final rawUser = await store.read(_userKey);
+      if (token != null && rawUser != null) {
+        api.token = token;
+        user = SessionUser.fromJson(jsonDecode(rawUser) as Map<String, dynamic>);
+      }
+    } catch (_) {
+      // Corrupt storage: start signed out.
+    } finally {
+      restoring = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> signIn(String email, String password) async {
+    final config = await api.get('/auth/config') as Map<String, dynamic>;
+    final schoolId = config['schoolId'] as String?;
+    if (schoolId == null) {
+      throw ApiException(0, 'school', 'This app is not set up for a school yet. Please contact the school office.');
+    }
+    final res = await api.post('/auth/login', {'schoolId': schoolId, 'email': email.trim(), 'password': password}) as Map<String, dynamic>;
+    final u = SessionUser.fromJson(res['user'] as Map<String, dynamic>);
+    if (u.role != 'parent') {
+      throw ApiException(403, 'role', 'This app is for parents. Staff should use the school admin portal.');
+    }
+    api.token = res['token'] as String;
+    user = u;
+    await store.write(_tokenKey, api.token!);
+    await store.write(_userKey, jsonEncode(u.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> signOut() async {
+    api.token = null;
+    user = null;
+    await store.delete(_tokenKey);
+    await store.delete(_userKey);
+    notifyListeners();
+  }
+}

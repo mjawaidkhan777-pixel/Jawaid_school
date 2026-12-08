@@ -5,6 +5,7 @@ import { verifyCardToken } from '../lib/cardToken.js';
 import { hashSecret } from '../lib/password.js';
 import { audit } from '../lib/events.js';
 import { HttpError } from '../lib/errors.js';
+import { voucherQrPayload } from './billing.js';
 import { getWallet, purchase, ensureWallet, PurchaseDeclined } from '../domain/wallet.js';
 
 const money = z.number().int().nonnegative();
@@ -75,7 +76,11 @@ export default async function walletRoutes(app: FastifyInstance) {
        VALUES ($1,$2,$3,$4,$5) RETURNING id, reference, amount_minor, status`,
       [req.user.schoolId, studentId, reference, amountMinor, req.user.sub],
     );
-    return reply.status(201).send(rows[0]);
+    return reply.status(201).send({
+      ...rows[0],
+      checkoutUrl: voucherQrPayload(reference, amountMinor),
+      demoPayments: process.env.ALLOW_DEMO_PAYMENTS === 'true',
+    });
   });
 
   // ------------------------------------------------------------ canteen POS

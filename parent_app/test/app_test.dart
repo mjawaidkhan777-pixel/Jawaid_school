@@ -1,0 +1,124 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:parent_app/api/api_client.dart';
+import 'package:parent_app/api/parent_repository.dart';
+import 'package:parent_app/app.dart';
+import 'package:parent_app/state/session.dart';
+
+import 'fake_server.dart';
+
+Future<FakeServer> startApp(WidgetTester tester, {bool signedIn = false}) async {
+  tester.view.physicalSize = const Size(1170, 2532);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+
+  final server = FakeServer();
+  final api = ApiClient(httpClient: server.client, baseUrl: 'http://test/api');
+  final store = MemoryTokenStore();
+  if (signedIn) {
+    store.data['token'] = 'tok';
+    store.data['user'] = '{"id":"u1","name":"Imran Khan","role":"parent"}';
+  }
+  await tester.pumpWidget(ParentApp(session: Session(api: api, store: store), repo: ParentRepository(api)));
+  await tester.pumpAndSettle();
+  return server;
+}
+
+Future<void> signIn(WidgetTester tester, String password) async {
+  await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'parent@demo.school');
+  await tester.enterText(find.widgetWithText(TextFormField, 'Password'), password);
+  await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('wrong password shows the server message', (tester) async {
+    await startApp(tester);
+    await signIn(tester, 'nope');
+    expect(find.text('Invalid email or password'), findsOneWidget);
+    expect(find.text('Parent sign in'), findsOneWidget);
+  });
+
+  testWidgets('staff accounts are turned away', (tester) async {
+    final server = await startApp(tester);
+    server.role = 'accountant';
+    await signIn(tester, 'Password123!');
+    expect(find.textContaining('This app is for parents'), findsOneWidget);
+  });
+
+  testWidgets('sign in shows children, attendance, wallet and fees due', (tester) async {
+    await startApp(tester);
+    await signIn(tester, 'Password123!');
+    expect(find.text('Hello, Imran'), findsOneWidget);
+    expect(find.text('Rs 18,500'), findsOneWidget);
+    expect(find.text('Sibling discount saves you Rs 1,500'), findsOneWidget);
+    expect(find.text('Ahmed Khan'), findsOneWidget);
+    expect(find.textContaining('Arrived at school'), findsOneWidget);
+    expect(find.text('Not scanned yet'), findsOneWidget); // Sara
+    expect(find.text('Rs 500'), findsOneWidget); // Ahmed's wallet
+  });
+
+  testWidgets('pay all fees in one payment (demo)', (tester) async {
+    final server = await startApp(tester, signedIn: true);
+    await tester.tap(find.text('Fees').last);
+    await tester.pumpAndSettle();
+    expect(find.text('2nd child · saved Rs 1,500'), findsOneWidget);
+
+    await tester.tap(find.text('Pay all in one payment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reference BAT-ABCDEF123456'), findsOneWidget);
+    expect(find.text('2 vouchers'), findsOneWidget);
+
+    await tester.tap(find.text('Demo: mark as paid'));
+    await tester.pumpAndSettle();
+    expect(server.calls('POST', '/dev/simulate-payment'), hasLength(1));
+    expect(find.text('Payment received. Thank you!'), findsOneWidget);
+    expect(find.text('Nothing to pay'), findsOneWidget);
+  });
+
+  testWidgets('parent sets a daily limit and blocks soft drinks', (tester) async {
+    final server = await startApp(tester, signedIn: true);
+    await tester.tap(find.text('Sara Khan'));
+    await tester.pumpAndSettle();
+    expect(find.text('1× Juice'), findsOneWidget);
+
+    await tester.tap(find.text('Controls'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daily spending limit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Limit per day'), '250');
+    await tester.tap(find.text('Soft drinks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(server.lastControls, {'blockedCategories': ['soft_drinks'], 'blockedItemIds': <String>[], 'dailyLimitMinor': 25000});
+    expect(find.text('Wallet controls saved.'), findsOneWidget);
+  });
+
+  testWidgets('blocking a lost card asks first, then blocks it', (tester) async {
+    final server = await startApp(tester, signedIn: true);
+    await tester.tap(find.text('Sara Khan'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Block lost card'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Block lost card'));
+    await tester.pumpAndSettle();
+    expect(find.text("Block Sara's card?"), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Block card'));
+    await tester.pumpAndSettle();
+    expect(server.cardBlocked, isTrue);
+    expect(find.text('No active card'), findsOneWidget);
+  });
+
+  testWidgets('sign out returns to the login screen', (tester) async {
+    await startApp(tester, signedIn: true);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Parent sign in'), findsOneWidget);
+  });
+}

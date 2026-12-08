@@ -1,0 +1,202 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../api/models.dart';
+import '../app.dart';
+import '../util/format.dart';
+import '../widgets/common.dart';
+
+/// Parent controls for the canteen wallet: daily limit, PIN, blocked categories and items.
+class WalletControlsScreen extends StatefulWidget {
+  const WalletControlsScreen({super.key, required this.child, required this.wallet});
+  final Child child;
+  final Wallet wallet;
+
+  @override
+  State<WalletControlsScreen> createState() => _WalletControlsScreenState();
+}
+
+class _WalletControlsScreenState extends State<WalletControlsScreen> {
+  late bool _limitOn = widget.wallet.dailyLimitMinor != null;
+  late final _limit = TextEditingController(text: widget.wallet.dailyLimitMinor == null ? '300' : (widget.wallet.dailyLimitMinor! ~/ 100).toString());
+  late bool _pinOn = widget.wallet.pinSet;
+  final _pin = TextEditingController();
+  late final _threshold = TextEditingController(text: widget.wallet.pinThresholdMinor == null ? '200' : (widget.wallet.pinThresholdMinor! ~/ 100).toString());
+  late final Set<String> _blockedCats = {...widget.wallet.blockedCategories};
+  late final Set<String> _blockedItems = {...widget.wallet.blockedItemIds};
+  late final Future<List<CanteenItem>> _items = AppScope.of(context).repo.canteenItems();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _limit.dispose();
+    _pin.dispose();
+    _threshold.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final changes = <String, Object?>{
+      'blockedCategories': _blockedCats.toList(),
+      'blockedItemIds': _blockedItems.toList(),
+    };
+    if (_limitOn) {
+      final v = parseRupees(_limit.text);
+      if (v == null || v <= 0) return setState(() => _error = 'Enter a daily limit in rupees');
+      changes['dailyLimitMinor'] = v;
+    } else {
+      changes['dailyLimitMinor'] = null;
+    }
+    if (_pinOn) {
+      final t = parseRupees(_threshold.text);
+      if (t == null) return setState(() => _error = 'Enter the amount above which the PIN is needed');
+      changes['pinThresholdMinor'] = t;
+      if (_pin.text.isNotEmpty) {
+        if (!RegExp(r'^\d{4,6}$').hasMatch(_pin.text)) return setState(() => _error = 'PIN must be 4 to 6 digits');
+        changes['pin'] = _pin.text;
+      } else if (!widget.wallet.pinSet) {
+        return setState(() => _error = 'Choose a PIN for ${widget.child.firstName}');
+      }
+    } else if (widget.wallet.pinSet) {
+      changes['pin'] = null;
+      changes['pinThresholdMinor'] = null;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await AppScope.of(context).repo.updateWalletControls(widget.child.id, changes);
+      if (!mounted) return;
+      showSnack(context, 'Wallet controls saved.');
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final digits = [FilteringTextInputFormatter.digitsOnly];
+    return Scaffold(
+      appBar: AppBar(title: Text('${widget.child.firstName}\'s wallet controls')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        children: [
+          if (_error != null)
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: kBad))),
+          Card(
+            child: Column(children: [
+              SwitchListTile(
+                title: const Text('Daily spending limit'),
+                subtitle: const Text('Purchases stop once the limit for the day is reached'),
+                value: _limitOn,
+                onChanged: (v) => setState(() => _limitOn = v),
+              ),
+              if (_limitOn)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: TextField(controller: _limit, inputFormatters: digits, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Limit per day', prefixText: 'Rs ')),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Column(children: [
+              SwitchListTile(
+                title: const Text('PIN for bigger purchases'),
+                subtitle: Text('${widget.child.firstName} types the PIN at the counter'),
+                value: _pinOn,
+                onChanged: (v) => setState(() => _pinOn = v),
+              ),
+              if (_pinOn)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Row(children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _threshold,
+                        inputFormatters: digits,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Above', prefixText: 'Rs '),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _pin,
+                        inputFormatters: [...digits, LengthLimitingTextInputFormatter(6)],
+                        keyboardType: TextInputType.number,
+                        obscureText: true,
+                        decoration: InputDecoration(labelText: widget.wallet.pinSet ? 'New PIN (optional)' : 'PIN (4–6 digits)'),
+                      ),
+                    ),
+                  ]),
+                ),
+            ]),
+          ),
+          if (widget.child.allergies.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.health_and_safety_outlined, color: kWarn),
+                title: Text('Allergy protection: ${widget.child.allergies.join(', ')}'),
+                subtitle: const Text('Items containing these are always refused. The school office can update allergies.'),
+              ),
+            ),
+          ],
+          const SectionTitle('Block what can be bought'),
+          FutureBuilder<List<CanteenItem>>(
+            future: _items,
+            builder: (context, snap) {
+              if (snap.hasError) return Text(errorText(snap.error!), style: const TextStyle(color: kBad));
+              if (!snap.hasData) return const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()));
+              final byCat = <String, List<CanteenItem>>{};
+              for (final i in snap.data!) {
+                byCat.putIfAbsent(i.category, () => []).add(i);
+              }
+              return Card(
+                child: Column(children: [
+                  for (final entry in byCat.entries) ...[
+                    CheckboxListTile(
+                      title: Text(categoryLabel(entry.key), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(_blockedCats.contains(entry.key) ? 'Whole category blocked' : '${entry.value.length} item${entry.value.length == 1 ? '' : 's'}'),
+                      value: _blockedCats.contains(entry.key),
+                      activeColor: kBad,
+                      onChanged: (v) => setState(() => v! ? _blockedCats.add(entry.key) : _blockedCats.remove(entry.key)),
+                    ),
+                    if (!_blockedCats.contains(entry.key))
+                      for (final item in entry.value)
+                        CheckboxListTile(
+                          contentPadding: const EdgeInsets.only(left: 40, right: 16),
+                          dense: true,
+                          title: Text(item.name),
+                          subtitle: Text([money(item.priceMinor), if (item.allergens.isNotEmpty) 'contains ${item.allergens.join(', ')}'].join(' · ')),
+                          value: _blockedItems.contains(item.id),
+                          activeColor: kBad,
+                          onChanged: (v) => setState(() => v! ? _blockedItems.add(item.id) : _blockedItems.remove(item.id)),
+                        ),
+                    const Divider(height: 1),
+                  ],
+                ]),
+              );
+            },
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton(
+            onPressed: _saving ? null : _save,
+            child: _saving ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Text('Save'),
+          ),
+        ),
+      ),
+    );
+  }
+}
