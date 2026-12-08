@@ -15,6 +15,8 @@ import Fees from './pages/Fees';
 import SiblingDiscount from './pages/SiblingDiscount';
 import Canteen from './pages/Canteen';
 import Audit from './pages/Audit';
+import Exams from './pages/Exams';
+import ReportCards from './pages/ReportCards';
 import './styles.css';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -37,6 +39,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="fees" element={<Fees />} />
           <Route path="sibling-discount" element={<SiblingDiscount />} />
           <Route path="canteen" element={<Canteen />} />
+          <Route path="exams" element={<Exams />} />
+          <Route path="exams/:examId/classes/:classId/report-cards" element={<ReportCards />} />
           <Route path="audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

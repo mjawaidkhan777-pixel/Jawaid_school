@@ -11,6 +11,10 @@ student ID card, and teachers take the class register, set homework and send not
 |---|---|---|---|
 | ![](../docs/screenshots/staff-app/6-teacher-home.png) | ![](../docs/screenshots/staff-app/7-register.png) | ![](../docs/screenshots/staff-app/8-register-saved.png) | ![](../docs/screenshots/staff-app/9-set-homework.png) |
 
+| Exam marks | Entering marks | Syllabus |
+|---|---|---|
+| ![](../docs/screenshots/staff-app/10-marks.png) | ![](../docs/screenshots/staff-app/11-enter-marks.png) | ![](../docs/screenshots/staff-app/12-syllabus.png) |
+
 ## What it does
 
 **Teaching** (teachers, admin)
@@ -19,6 +23,9 @@ student ID card, and teachers take the class register, set homework and send not
 - Saving tells the parents of every child newly marked absent, late or on leave
 - **Homework:** pick a subject, write what to do, choose the due day ("Next school day", a weekday or any date). Parents of the class are told straight away. Teachers can remove their own homework
 - **Notice to parents:** a short notice to every family in the class
+- **Marks:** pick the exam, add each subject paper (e.g. English out of 100), then type the marks in one list per paper. The app refuses marks above the total and anything that is not a whole or half mark, and has an "Absent" button. A progress bar per subject shows how many are marked; the class list shows each student's percentage, grade and position. Once the office publishes the results, marks are locked
+- **Report card remarks:** the class teacher taps a student to write the remark that appears on the report card
+- **Syllabus:** add topics per subject (one after another) and tick them off as they are taught; parents see the progress
 
 **Gate & bus** (gate staff, teachers, admin)
 - Arrived / Left / Boarded bus / Got off bus, with the scanner's place (e.g. "Main gate", "Bus 4")
@@ -45,7 +52,7 @@ student ID card, and teachers take the class register, set homework and send not
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api       # Android emulator, backend on your PC
 flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000/api
-flutter test                                                            # 11 tests, no backend needed
+flutter test                                                            # 13 tests, no backend needed
 ```
 
 Demo logins (password `Password123!`): `gate@demo.school`, `canteen@demo.school`, `admin@demo.school` (both modes), `teacher@demo.school` (Grade 9 teacher; also `usman@` Grade 6 and `hina@` Grade 2).

@@ -10,6 +10,10 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **Sibling discount settings** | **Fee voucher with payment QR** |
 | ![Settings](docs/screenshots/3-sibling-discount-settings.png) | ![Voucher](docs/screenshots/4-fee-voucher.png) |
 
+| **Exams: marking progress and publishing** | **Printable report card** |
+|---|---|
+| ![Exams](docs/screenshots/6-exams.png) | ![Report card](docs/screenshots/7-report-card.png) |
+
 ![Student ID card](docs/screenshots/5-student-id-card.png)
 
 ## What's built
@@ -22,6 +26,7 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **QR student cards** | Ed25519-signed QR tokens that can't be forged; scanners verify offline using only the public key. Re-issuing a card revokes the old one. Parents can block a lost card from the app. Revocation list for offline scanners. Printable QR PNG. |
 | **Attendance** | Gate, bus, library and exam scans; repeat scans within 2 minutes are ignored; parent notified ("Ahmed entered school at 7:52 AM"); student photo returned for staff to check. |
 | **Wallet / canteen** | Parent top-up (credited only after the gateway confirms), daily spending limit, PIN above an amount, blocked categories and items, automatic allergy blocking from the student profile, retry-safe purchases, offline POS sync (records and flags problems instead of losing sales), parent notified on every purchase. |
+| **Academics** | Class register pre-filled from gate scans, homework, notice board, school calendar. **Exams and report cards:** teachers add subject papers and enter marks in the Staff app (checks for over-the-total marks, half marks, absent); grades on the board scale (A1 from 80%, pass from 33% per subject), class position (shared on equal totals), class average and highest mark per subject, class teacher remarks and attendance on the card. The office publishes when marking is done; parents are alerted and marks lock until unpublished. **Syllabus:** topics per subject, ticked off as taught; parents see the progress. |
 | **Security** | Role-based access (admin, accountant, teacher, parent, canteen, gate), parents only see their own children, scrypt-hashed passwords and PINs, multi-tenant (`school_id` on every table), audit log. |
 
 ## Admin portal
@@ -34,6 +39,7 @@ React + Vite web app for admin and accounts staff (`portal/`):
 - **Fee vouchers:** generate a month's vouchers, filter by status, record cash/cheque payments, printable voucher with payment QR
 - **Fee setup:** fee grid by class, which fee types get the sibling discount, classes
 - **Sibling discount:** the full rule editor with a live 4-child example and history
+- **Exams & results:** create exams, see marking progress class by class, publish results to parents (or unpublish to correct), and print report cards for a whole class (one A4 page each, with the school logo and signature lines)
 - **Canteen items** and the **audit log**
 
 ## Run it
@@ -83,6 +89,9 @@ All routes are under `/api`.
 | Class register | `GET /classes/:id/attendance?date=`, `PUT /classes/:id/attendance`, `GET /students/:id/attendance?month=` |
 | Homework | `GET /classes/:id/homework`, `POST /classes/:id/homework`, `DELETE /homework/:id`, `GET /me/homework` |
 | Notices | `GET /notices`, `POST /notices`, `DELETE /notices/:id`, `GET /me/notices` |
+| Exams & results | `GET /exams`, `POST /exams`, `GET /exams/:id/progress`, `POST /exams/:id/publish`, `POST /exams/:id/unpublish`, `DELETE /exams/:id`, `GET /classes/:id/exams/:examId`, `POST /classes/:id/exams/:examId/papers`, `DELETE /papers/:id`, `GET /papers/:id/marks`, `PUT /papers/:id/marks`, `PUT /exams/:id/remarks/:studentId` |
+| Report cards | `GET /students/:id/report-cards`, `GET /students/:id/report-cards/:examId` (parents see published ones only) |
+| Syllabus | `GET /classes/:id/syllabus`, `POST /classes/:id/syllabus`, `PATCH /syllabus/:id`, `DELETE /syllabus/:id`, `GET /students/:id/syllabus` |
 | School calendar | `GET /calendar?from=&to=`, `POST /calendar` (admin), `DELETE /calendar/:id` |
 | Demo only | `POST /dev/simulate-payment` (only when `ALLOW_DEMO_PAYMENTS=true`) |
 
@@ -90,10 +99,11 @@ All routes are under `/api`.
 
 ```
 backend/
-  migrations/*.sql             database schema (001 init … 005 academics)
+  migrations/*.sql             database schema (001 init … 006 results)
   src/domain/siblingDiscount.ts discount engine (pure, fully unit-tested)
   src/domain/billing.ts        invoices + payments
   src/domain/wallet.ts         wallet + canteen purchase rules
+  src/domain/results.ts        grades, totals and class positions
   src/lib/cardToken.ts         QR card signing / verification
   src/routes/*                 HTTP API
   test/*                       unit + end-to-end tests
@@ -110,5 +120,5 @@ docs/screenshots/              screenshots used in this README
 - Push worker delivering the `notifications` outbox via FCM, SMS or WhatsApp
 - Push notifications through Firebase, and Urdu translation
 - Student photo upload; bulk import of students from Excel
-- Academics: timetable, exams, results and report cards, syllabus, teacher–parent messaging; transport GPS; HR and payroll
-- Admin portal pages for the academic setup (assigning teachers to classes, calendar, notices)
+- Academics: timetable, teacher–parent messaging, report card PDF download in the parent app; transport GPS; HR and payroll
+- Admin portal pages for the academic setup (assigning teachers to classes, calendar, notices) and the school's own grading scale

@@ -8,6 +8,7 @@ const NAV: { to: string; label: string; icon: string; roles: string[] }[] = [
   { to: '/billing', label: 'Fee vouchers', icon: '₨', roles: ['admin', 'accountant'] },
   { to: '/fees', label: 'Fee setup', icon: '≡', roles: ['admin', 'accountant'] },
   { to: '/sibling-discount', label: 'Sibling discount', icon: '%', roles: ['admin', 'accountant'] },
+  { to: '/exams', label: 'Exams & results', icon: '✎', roles: ['admin'] },
   { to: '/canteen', label: 'Canteen items', icon: '☕', roles: ['admin'] },
   { to: '/audit', label: 'Audit log', icon: '⎘', roles: ['admin'] },
 ];

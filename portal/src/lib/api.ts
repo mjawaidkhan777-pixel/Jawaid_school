@@ -65,6 +65,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  del: <T>(path: string) => request<T>('DELETE', path),
   /** Loads an authenticated image (e.g. QR code PNG) as an object URL for <img src>. */
   async imageUrl(path: string): Promise<string> {
     const res = await fetch(`/api${path}`, { headers: { authorization: `Bearer ${session.token}` } });

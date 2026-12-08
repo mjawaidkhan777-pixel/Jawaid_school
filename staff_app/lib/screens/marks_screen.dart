@@ -595,7 +595,18 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(p == null ? 'Marks' : '${p.subject} · ${widget.className}')),
+        appBar: AppBar(
+          title: Text(p == null ? 'Marks' : '${p.subject} · ${widget.className}'),
+          actions: [
+            // Also up here, so it stays in reach while the phone keyboard is open.
+            if (p != null && !_locked)
+              TextButton(
+                onPressed: _busy ? null : _save,
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              ),
+          ],
+        ),
         bottomNavigationBar: p == null || _locked
             ? null
             : SafeArea(

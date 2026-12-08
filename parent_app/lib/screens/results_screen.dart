@@ -589,7 +589,7 @@ class _Header extends StatelessWidget {
               children: [
                 KidAvatar(
                   initials: child.initials,
-                  color: Colors.white,
+                  color: shade(color, -0.22),
                   photoPath: child.photoPath,
                   size: 52,
                   ring: true,
