@@ -60,12 +60,14 @@ class HomeScreen extends StatelessWidget {
               repo.homework(),
               repo.calendar(),
               repo.notices(),
+              repo.unreadMessages().catchError((_) => 0),
             ]);
             final alerts = r[2] as List<AppNotification>;
             if (context.mounted) {
               context.findAncestorStateOfType<HomeShellState>()?.setUnread(
                 alerts.where((n) => !n.read).length,
               );
+              context.findAncestorStateOfType<HomeShellState>()?.setUnreadMessages(r[6] as int);
             }
             return _HomeData(
               r[0] as List<Child>,
@@ -449,7 +451,7 @@ class _BellButton extends StatelessWidget {
     excludeSemantics: true,
     child: InkWell(
       customBorder: const CircleBorder(),
-      onTap: () => context.findAncestorStateOfType<HomeShellState>()?.goTo(2),
+      onTap: () => context.findAncestorStateOfType<HomeShellState>()?.goTo(HomeShellState.alertsTab),
       child: Container(
         width: 44,
         height: 44,

@@ -6,6 +6,7 @@ import '../ui/kit.dart';
 import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
+import 'messages_screen.dart';
 
 ({IconData icon, Color color}) alertStyle(
   String category,
@@ -17,6 +18,7 @@ import '../widgets/common.dart';
   'fees' => (icon: Icons.receipt_long_rounded, color: const Color(0xFF0EA5E9)),
   'wallet' => (icon: Icons.restaurant_rounded, color: const Color(0xFF10B981)),
   'homework' => (icon: Icons.menu_book_rounded, color: const Color(0xFF8B5CF6)),
+  'message' => (icon: Icons.forum_rounded, color: const Color(0xFF0D9488)),
   'results' => (
     icon: Icons.workspace_premium_rounded,
     color: const Color(0xFFE11D48),
@@ -158,7 +160,17 @@ class NotificationsScreen extends StatelessWidget {
                     children: [
                       for (final (i, n) in g.value.indexed) ...[
                         if (i > 0) const Divider(indent: 74, endIndent: 16),
-                        AlertTile(n: n),
+                        if (n.conversationId != null)
+                          InkWell(
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ChatScreen(conversationId: n.conversationId!),
+                              ),
+                            ),
+                            child: AlertTile(n: n),
+                          )
+                        else
+                          AlertTile(n: n),
                       ],
                     ],
                   ),

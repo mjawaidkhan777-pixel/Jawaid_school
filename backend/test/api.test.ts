@@ -884,3 +884,94 @@ describe('office setup: grading scale, classes & teachers, pinned notices', () =
     expect((await call('GET', '/me/notices', 'parent')).body.map((n: any) => n.title)).toEqual(['Grade 9 trip', 'Winter uniform']);
   });
 });
+
+describe('parent–teacher messages', () => {
+  it('shows each parent the teachers of their children, and each teacher their families', async () => {
+    const p = await call('GET', '/messages/contacts', 'parent');
+    expect(p.status).toBe(200);
+    const ahmed = p.body.children.find((c: any) => c.studentId === ids.ahmed);
+    expect(ahmed.teachers).toEqual([{ id: ids.teacher, name: 'Ayesha Malik', isClassTeacher: true, conversationId: null }]);
+    expect(p.body.children.find((c: any) => c.studentId === ids.bilal).teachers).toEqual([]);
+
+    const t = await call('GET', '/messages/contacts', 'teacher');
+    expect(t.body.classes.map((c: any) => c.className)).toEqual(['Grade 9']);
+    expect(t.body.classes[0].students.map((s: any) => s.id)).toContain(ids.ahmed);
+    expect((await call('GET', '/messages/contacts', 'admin')).status).toBe(403);
+  });
+
+  it('only opens conversations between a child\'s family and that child\'s teachers', async () => {
+    // The other family's child is not in this teacher's class; Bilal's class has no teacher.
+    expect((await call('POST', '/conversations', 'otherParent', { studentId: ids.zara, teacherId: ids.teacher })).status).toBe(403);
+    expect((await call('POST', '/conversations', 'otherParent', { studentId: ids.ahmed, teacherId: ids.teacher })).status).toBe(404);
+    expect((await call('POST', '/conversations', 'teacher', { studentId: ids.bilal })).status).toBe(403);
+    expect((await call('POST', '/conversations', 'parent', { studentId: ids.ahmed, teacherId: ids.gate })).status).toBe(404);
+
+    const a = await call('POST', '/conversations', 'parent', { studentId: ids.ahmed, teacherId: ids.teacher });
+    expect(a.status).toBe(200);
+    const b = await call('POST', '/conversations', 'teacher', { studentId: ids.ahmed });
+    expect(b.body.id).toBe(a.body.id); // the same conversation from both sides
+    ids.conv = a.body.id;
+    // Empty conversations are not listed.
+    expect((await call('GET', '/conversations', 'parent')).body).toEqual([]);
+  });
+
+  it('sends messages, notifies the other side and tracks unread and seen', async () => {
+    const empty = await call('POST', `/conversations/${ids.conv}/messages`, 'parent', { body: '   ' });
+    expect(empty.status).toBe(400);
+    expect((await call('POST', `/conversations/${ids.conv}/messages`, 'parent', { body: 'x'.repeat(2001) })).status).toBe(400);
+
+    const sent = await call('POST', `/conversations/${ids.conv}/messages`, 'parent', { body: '  Ahmed was ill on Tuesday. Can he do the practical later?  ' });
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({ body: 'Ahmed was ill on Tuesday. Can he do the practical later?', mine: true, fromTeacher: false });
+
+    // The teacher gets an alert and an unread count; the parent does not count their own message.
+    const alert = await db.query(`SELECT title, body, data FROM notifications WHERE user_id = $1 AND category = 'message'`, [ids.teacher]);
+    expect(alert.rows).toHaveLength(1);
+    expect(alert.rows[0]).toMatchObject({ title: 'Message about Ahmed', body: 'parent: Ahmed was ill on Tuesday. Can he do the practical later?' });
+    expect((await call('GET', '/messages/unread', 'teacher')).body.count).toBe(1);
+    expect((await call('GET', '/messages/unread', 'parent')).body.count).toBe(0);
+
+    const tl = await call('GET', '/conversations', 'teacher');
+    expect(tl.body).toHaveLength(1);
+    expect(tl.body[0]).toMatchObject({ unread: 1, student: { name: 'Ahmed Khan', className: 'Grade 9' }, guardianName: 'Imran Khan', last: { mine: false, fromTeacher: false } });
+
+    // Not seen yet; opening the thread marks it read for the teacher, and the parent then sees "seen".
+    expect((await call('GET', `/conversations/${ids.conv}`, 'parent')).body.seenAt).toBeNull();
+    const thread = await call('GET', `/conversations/${ids.conv}`, 'teacher');
+    expect(thread.body).toMatchObject({ canReply: true, student: { firstName: 'Ahmed' }, guardians: [{ name: 'parent' }] });
+    expect(thread.body.messages).toHaveLength(1);
+    expect(thread.body.messages[0]).toMatchObject({ mine: false, fromTeacher: false, senderName: 'parent' });
+    expect((await call('GET', '/messages/unread', 'teacher')).body.count).toBe(0);
+    expect((await db.query(`SELECT read_at FROM notifications WHERE user_id = $1 AND category = 'message'`, [ids.teacher])).rows[0].read_at).toBeTruthy();
+    expect((await call('GET', `/conversations/${ids.conv}`, 'parent')).body.seenAt).toBeTruthy();
+
+    await call('POST', `/conversations/${ids.conv}/messages`, 'teacher', { body: 'Yes, on Thursday in the 5th period.' });
+    expect((await call('GET', '/messages/unread', 'parent')).body.count).toBe(1);
+    const pl = await call('GET', '/conversations', 'parent');
+    expect(pl.body[0]).toMatchObject({ unread: 1, messageCount: 2, teacher: { name: 'Ayesha Malik', isClassTeacher: true }, last: { fromTeacher: true } });
+  });
+
+  it('keeps others out and lets the office read without replying', async () => {
+    expect((await call('GET', `/conversations/${ids.conv}`, 'otherParent')).status).toBe(404);
+    expect((await call('POST', `/conversations/${ids.conv}/messages`, 'otherParent', { body: 'hi' })).status).toBe(404);
+    expect((await call('GET', '/conversations', 'otherParent')).body).toEqual([]);
+    expect((await call('POST', `/conversations/${ids.conv}/messages`, 'admin', { body: 'hi' })).status).toBe(403);
+
+    const office = await call('GET', `/conversations/${ids.conv}`, 'admin');
+    expect(office.body).toMatchObject({ canReply: false, seenAt: null });
+    expect(office.body.messages).toHaveLength(2);
+    expect((await call('GET', '/messages/unread', 'parent')).body.count).toBe(1); // the office reading does not mark it read
+    expect((await call('GET', '/conversations?q=ahmed', 'admin')).body).toHaveLength(1);
+    expect((await call('GET', '/conversations?q=nobody', 'admin')).body).toEqual([]);
+  });
+
+  it('stops replies when the teacher no longer teaches the class, but keeps the history', async () => {
+    await call('PUT', `/classes/${ids.g9}/teachers`, 'admin', { teachers: [] });
+    const t = await call('GET', `/conversations/${ids.conv}`, 'parent');
+    expect(t.body).toMatchObject({ canReply: false, replyBlockedReason: 'Ayesha Malik no longer teaches Ahmed\'s class.' });
+    expect(t.body.messages).toHaveLength(2);
+    expect((await call('POST', `/conversations/${ids.conv}/messages`, 'teacher', { body: 'hi' })).body.message).toBe("You no longer teach Ahmed's class.");
+    await call('PUT', `/classes/${ids.g9}/teachers`, 'admin', { teachers: [{ userId: ids.teacher, isClassTeacher: true }] });
+    expect((await call('GET', `/conversations/${ids.conv}`, 'parent')).body.canReply).toBe(true);
+  });
+});

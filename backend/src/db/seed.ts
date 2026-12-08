@@ -270,6 +270,42 @@ const out = await withTx(db, async (tx) => {
     }
   }
 
+  // ---------------------------------------------------------- parent–teacher messages
+  // [student, teacher, [who, minutes ago, text][]]; the parent has not read Hina's last reply yet.
+  const threads: [string, string, ['p' | 't', number, string][]][] = [
+    [ahmed, teacherOf.get(g9)!, [
+      ['p', 3 * 1440 + 200, 'Assalam o Alaikum Ms Ayesha. Ahmed was unwell on Tuesday, so he missed the Physics practical. Can he do it another day?'],
+      ['t', 3 * 1440 + 120, 'Walaikum Assalam. Of course, I hope he is better now. He can do it on Thursday in the 5th period.'],
+      ['p', 3 * 1440 + 90, 'Thank you, he will be there.'],
+      ['t', 1440 + 30, 'Ahmed did the practical today and did well. Please make sure he revises chapter 4 for the December test.'],
+    ]],
+    [bilal, teacherOf.get(g2)!, [
+      ['p', 2 * 1440, 'Bilal has a peanut allergy. Could you please make sure he does not share snacks at the class party?'],
+      ['t', 2 * 1440 - 60, 'Thank you for telling me. I have told the class and the canteen, and I will keep an eye on him.'],
+      ['t', 45, 'The party went well and Bilal had a great time. He ate only the snacks you sent.'],
+    ]],
+  ];
+  for (const [studentId, teacherId, msgs] of threads) {
+    const conv = (await tx.query<{ id: string }>(
+      `INSERT INTO conversations (school_id, student_id, teacher_id, last_message_at)
+       VALUES ($1, $2, $3, now() - make_interval(mins => $4)) RETURNING id`,
+      [school, studentId, teacherId, msgs[msgs.length - 1][1]],
+    )).rows[0].id;
+    for (const [who, ago, text] of msgs) {
+      await tx.query(
+        `INSERT INTO messages (conversation_id, sender_id, body, created_at) VALUES ($1, $2, $3, now() - make_interval(mins => $4))`,
+        [conv, who === 'p' ? parent : teacherId, text, ago],
+      );
+    }
+    // Both sides have read everything except the last message from the teacher.
+    const lastAgo = msgs[msgs.length - 1][1];
+    await tx.query(
+      `INSERT INTO conversation_reads (conversation_id, user_id, last_read_at) VALUES
+         ($1, $2, now() - make_interval(mins => $4 + 1)), ($1, $3, now() - make_interval(mins => $4))`,
+      [conv, parent, teacherId, lastAgo],
+    );
+  }
+
   const item = (name: string, category: string, price: number, allergens: string[] = []) =>
     tx.query('INSERT INTO pos_items (school_id, name, category, price_minor, allergens) VALUES ($1,$2,$3,$4,$5)', [school, name, category, price, allergens]);
   await item('Chicken sandwich', 'meals', 15_000);

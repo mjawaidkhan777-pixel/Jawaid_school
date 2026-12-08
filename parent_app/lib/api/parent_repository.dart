@@ -148,4 +148,37 @@ class ParentRepository {
   Future<Syllabus> syllabus(String studentId) async => Syllabus.fromJson(
     await api.get('/students/$studentId/syllabus') as Map<String, dynamic>,
   );
+
+  // ------------------------------------------------------------ messages
+
+  Future<List<Conversation>> conversations() async =>
+      (await api.get('/conversations') as List)
+          .map((j) => Conversation.fromJson(j as Map<String, dynamic>))
+          .toList();
+
+  Future<int> unreadMessages() async =>
+      ((await api.get('/messages/unread')) as Map<String, dynamic>)['count']
+          as int;
+
+  Future<List<ChildTeachers>> teacherContacts() async =>
+      ((await api.get('/messages/contacts') as Map<String, dynamic>)['children']
+              as List)
+          .map((j) => ChildTeachers.fromJson(j as Map<String, dynamic>))
+          .toList();
+
+  /// Opens (or starts) the conversation with a teacher about a child.
+  Future<String> openConversation(String studentId, String teacherId) async =>
+      ((await api.post('/conversations', {
+                'studentId': studentId,
+                'teacherId': teacherId,
+              }))
+              as Map<String, dynamic>)['id']
+          as String;
+
+  Future<ChatThread> thread(String id) async => ChatThread.fromJson(
+    await api.get('/conversations/$id') as Map<String, dynamic>,
+  );
+
+  Future<void> sendMessage(String conversationId, String body) =>
+      api.post('/conversations/$conversationId/messages', {'body': body});
 }

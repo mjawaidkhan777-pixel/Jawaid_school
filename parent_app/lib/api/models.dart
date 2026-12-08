@@ -379,9 +379,12 @@ class AppNotification {
     required this.body,
     required this.createdAt,
     required this.read,
+    this.conversationId,
   });
   final String id;
-  final String category; // fees | wallet | attendance
+  final String category; // fees | wallet | attendance | message …
+  /// For 'message' alerts: the conversation to open.
+  final String? conversationId;
   final String title;
   final String body;
   final DateTime createdAt;
@@ -394,6 +397,7 @@ class AppNotification {
     body: j['body'] as String,
     createdAt: _date(j['created_at'])!,
     read: j['read_at'] != null,
+    conversationId: (j['data'] as Map<String, dynamic>?)?['conversationId'] as String?,
   );
 }
 
@@ -836,5 +840,161 @@ class Syllabus {
           ],
         ),
     ],
+  );
+}
+
+// ------------------------------------------------------------ messages
+
+/// One conversation in the list: a teacher, about one child.
+class Conversation {
+  Conversation({
+    required this.id,
+    required this.studentId,
+    required this.studentName,
+    required this.className,
+    required this.teacherName,
+    required this.isClassTeacher,
+    required this.lastBody,
+    required this.lastAt,
+    required this.lastMine,
+    required this.unread,
+  });
+  final String id;
+  final String studentId;
+  final String studentName;
+  final String? className;
+  final String teacherName;
+  final bool isClassTeacher;
+  final String lastBody;
+  final DateTime lastAt;
+  final bool lastMine;
+  final int unread;
+
+  factory Conversation.fromJson(Map<String, dynamic> j) {
+    final s = j['student'] as Map<String, dynamic>;
+    final t = j['teacher'] as Map<String, dynamic>;
+    final l = j['last'] as Map<String, dynamic>;
+    return Conversation(
+      id: j['id'] as String,
+      studentId: s['id'] as String,
+      studentName: s['name'] as String,
+      className: s['className'] as String?,
+      teacherName: t['name'] as String,
+      isClassTeacher: t['isClassTeacher'] as bool? ?? false,
+      lastBody: l['body'] as String,
+      lastAt: _date(l['at'])!,
+      lastMine: l['mine'] as bool? ?? false,
+      unread: _int(j['unread']),
+    );
+  }
+}
+
+class ChatMessage {
+  ChatMessage({
+    required this.id,
+    required this.body,
+    required this.createdAt,
+    required this.mine,
+    required this.senderName,
+  });
+  final String id;
+  final String body;
+  final DateTime createdAt;
+  final bool mine;
+  final String senderName;
+
+  factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+    id: j['id'] as String,
+    body: j['body'] as String,
+    createdAt: _date(j['createdAt'])!,
+    mine: j['mine'] as bool? ?? false,
+    senderName: j['senderName'] as String? ?? '',
+  );
+}
+
+/// An open conversation with its messages.
+class ChatThread {
+  ChatThread({
+    required this.id,
+    required this.studentId,
+    required this.studentFirstName,
+    required this.className,
+    required this.teacherName,
+    required this.isClassTeacher,
+    required this.canReply,
+    required this.blockedReason,
+    required this.seenAt,
+    required this.messages,
+  });
+  final String id;
+  final String studentId;
+  final String studentFirstName;
+  final String? className;
+  final String teacherName;
+  final bool isClassTeacher;
+  final bool canReply;
+  final String? blockedReason;
+  final DateTime? seenAt;
+  final List<ChatMessage> messages;
+
+  factory ChatThread.fromJson(Map<String, dynamic> j) {
+    final s = j['student'] as Map<String, dynamic>;
+    final t = j['teacher'] as Map<String, dynamic>;
+    return ChatThread(
+      id: j['id'] as String,
+      studentId: s['id'] as String,
+      studentFirstName: s['firstName'] as String,
+      className: s['className'] as String?,
+      teacherName: t['name'] as String,
+      isClassTeacher: t['isClassTeacher'] as bool? ?? false,
+      canReply: j['canReply'] as bool? ?? false,
+      blockedReason: j['replyBlockedReason'] as String?,
+      seenAt: _date(j['seenAt']),
+      messages: (j['messages'] as List)
+          .map((m) => ChatMessage.fromJson(m as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
+/// A teacher the parent can write to about a child.
+class TeacherContact {
+  TeacherContact({
+    required this.id,
+    required this.name,
+    required this.isClassTeacher,
+    this.conversationId,
+  });
+  final String id;
+  final String name;
+  final bool isClassTeacher;
+  final String? conversationId;
+}
+
+class ChildTeachers {
+  ChildTeachers({
+    required this.studentId,
+    required this.studentName,
+    required this.className,
+    required this.teachers,
+  });
+  final String studentId;
+  final String studentName;
+  final String? className;
+  final List<TeacherContact> teachers;
+
+  factory ChildTeachers.fromJson(Map<String, dynamic> j) => ChildTeachers(
+    studentId: j['studentId'] as String,
+    studentName: j['studentName'] as String,
+    className: j['className'] as String?,
+    teachers: (j['teachers'] as List).map((t) {
+      final m = t as Map<String, dynamic>;
+      return TeacherContact(
+        id: m['id'] as String,
+        name: m['name'] as String,
+        isClassTeacher: m['isClassTeacher'] as bool? ?? false,
+        conversationId: m['conversationId'] as String?,
+      );
+    }).toList(),
   );
 }
