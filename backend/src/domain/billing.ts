@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { Db, Tx } from '../db/pool.js';
 import { withTx } from '../db/pool.js';
 import { notFound, badRequest } from '../lib/errors.js';
@@ -301,7 +302,7 @@ export interface IncomingPayment {
 }
 
 export type PaymentOutcome =
-  | { status: 'applied'; kind: 'invoice' | 'topup'; paymentId: string }
+  | { status: 'applied'; kind: 'invoice' | 'topup' | 'batch'; paymentId: string; unallocatedMinor?: number }
   | { status: 'duplicate'; paymentId: string };
 
 /**
@@ -317,6 +318,8 @@ export async function applyPayment(db: Db, schoolId: string, p: IncomingPayment)
       [p.method, p.externalRef],
     );
     if (existing.rows[0]) return { status: 'duplicate', paymentId: existing.rows[0].id };
+
+    if (p.reference.startsWith('BAT-')) return applyBatchPayment(tx, schoolId, p);
 
     if (p.reference.startsWith('TOP-')) {
       const topup = await tx.query<{ id: string; student_id: string; amount_minor: number; status: string }>(
@@ -373,11 +376,94 @@ async function insertPayment(
   p: IncomingPayment,
   invoiceId: string | null,
   topupId: string | null,
+  batchId: string | null = null,
 ): Promise<string> {
   const { rows } = await tx.query<{ id: string }>(
-    `INSERT INTO payments (school_id, invoice_id, topup_id, amount_minor, method, external_ref, paid_at, recorded_by)
-     VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::timestamptz, now()),$8) RETURNING id`,
-    [schoolId, invoiceId, topupId, p.amountMinor, p.method, p.externalRef, p.paidAt ?? null, p.recordedBy ?? null],
+    `INSERT INTO payments (school_id, invoice_id, topup_id, batch_id, amount_minor, method, external_ref, paid_at, recorded_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8::timestamptz, now()),$9) RETURNING id`,
+    [schoolId, invoiceId, topupId, batchId, p.amountMinor, p.method, p.externalRef, p.paidAt ?? null, p.recordedBy ?? null],
   );
   return rows[0].id;
+}
+
+// ------------------------------------------------------------------ family "pay all"
+
+/**
+ * Creates a single payment reference covering all of a family's unpaid vouchers
+ * (or the ones listed). The parent pays it once; the webhook spreads it across the vouchers.
+ */
+export async function createPaymentBatch(
+  db: Db,
+  opts: { schoolId: string; familyId: string; userId: string; invoiceIds?: string[] },
+): Promise<{ id: string; reference: string; amountMinor: number; invoices: { id: string; voucherNo: string; outstandingMinor: number }[] }> {
+  const { rows } = await db.query<{ id: string; voucher_no: string; outstanding: number }>(
+    `SELECT id, voucher_no, total_minor - paid_minor AS outstanding FROM invoices
+      WHERE school_id = $1 AND family_id = $2 AND status IN ('unpaid', 'partial')
+        AND ($3::uuid[] IS NULL OR id = ANY($3::uuid[]))
+      ORDER BY period, sibling_position`,
+    [opts.schoolId, opts.familyId, opts.invoiceIds ?? null],
+  );
+  if (opts.invoiceIds && rows.length !== new Set(opts.invoiceIds).size) {
+    throw badRequest('invalid_invoices', 'Some vouchers are not unpaid vouchers of your family');
+  }
+  if (rows.length === 0) throw badRequest('nothing_due', 'There are no unpaid vouchers');
+  const amount = rows.reduce((t, r) => t + r.outstanding, 0);
+  const reference = `BAT-${randomBytes(6).toString('hex').toUpperCase()}`;
+  const ins = await db.query<{ id: string }>(
+    `INSERT INTO payment_batches (school_id, family_id, reference, amount_minor, invoice_ids, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+    [opts.schoolId, opts.familyId, reference, amount, rows.map((r) => r.id), opts.userId],
+  );
+  return {
+    id: ins.rows[0].id,
+    reference,
+    amountMinor: amount,
+    invoices: rows.map((r) => ({ id: r.id, voucherNo: r.voucher_no, outstandingMinor: r.outstanding })),
+  };
+}
+
+async function applyBatchPayment(tx: Tx, schoolId: string, p: IncomingPayment): Promise<PaymentOutcome> {
+  const b = await tx.query<{ id: string; family_id: string; amount_minor: number; invoice_ids: string[]; status: string; currency: string }>(
+    `SELECT pb.id, pb.family_id, pb.amount_minor, pb.invoice_ids, pb.status, sc.currency
+       FROM payment_batches pb JOIN schools sc ON sc.id = pb.school_id
+      WHERE pb.reference = $1 AND pb.school_id = $2 FOR UPDATE OF pb`,
+    [p.reference, schoolId],
+  );
+  const batch = b.rows[0];
+  if (!batch) throw notFound('Payment reference');
+  if (batch.status !== 'pending') throw badRequest('already_completed', 'This payment reference was already used');
+  if (batch.amount_minor !== p.amountMinor) throw badRequest('amount_mismatch', 'Paid amount does not match');
+
+  const paymentId = await insertPayment(tx, schoolId, p, null, null, batch.id);
+  const invs = await tx.query<{ id: string; total_minor: number; paid_minor: number; status: string }>(
+    `SELECT id, total_minor, paid_minor, status FROM invoices WHERE id = ANY($1::uuid[])
+      ORDER BY period, sibling_position FOR UPDATE`,
+    [batch.invoice_ids],
+  );
+  let remaining = p.amountMinor;
+  for (const inv of invs.rows) {
+    if (inv.status === 'void') continue;
+    const due = Math.max(0, inv.total_minor - inv.paid_minor);
+    const pay = Math.min(due, remaining);
+    if (pay <= 0) continue;
+    const paid = inv.paid_minor + pay;
+    await tx.query('UPDATE invoices SET paid_minor = $2, status = $3 WHERE id = $1', [
+      inv.id, paid, paid >= inv.total_minor ? 'paid' : 'partial',
+    ]);
+    await tx.query('INSERT INTO payment_allocations (payment_id, invoice_id, amount_minor) VALUES ($1,$2,$3)', [paymentId, inv.id, pay]);
+    remaining -= pay;
+  }
+  await tx.query(
+    `UPDATE payment_batches SET status = 'completed', completed_at = now(), unallocated_minor = $2 WHERE id = $1`,
+    [batch.id, remaining],
+  );
+  await notifyFamily(tx, batch.family_id, {
+    category: 'fees',
+    title: 'Payment received',
+    body:
+      `${formatMoney(p.amountMinor, batch.currency)} received for ${invs.rows.length} voucher(s).` +
+      (remaining > 0 ? ` ${formatMoney(remaining, batch.currency)} was more than due and will be refunded or carried forward.` : ''),
+    data: { batchId: batch.id },
+  });
+  return { status: 'applied', kind: 'batch', paymentId, unallocatedMinor: remaining };
 }

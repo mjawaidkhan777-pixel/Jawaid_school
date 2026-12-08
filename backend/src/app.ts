@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyJwt from '@fastify/jwt';
 import fastifyStatic from '@fastify/static';
+import fastifyCors from '@fastify/cors';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ZodError } from 'zod';
@@ -62,6 +63,11 @@ export async function buildApp(config: AppConfig, db: Db, opts: { logger?: boole
       done(new HttpError(400, 'invalid_json', 'Body is not valid JSON'), undefined);
     }
   });
+
+  // Browsers only: lets the parent app's web build (and local development) call the API.
+  // Phone apps are not affected by CORS. Comma-separated list, e.g. "https://parents.school.pk".
+  const corsOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  if (corsOrigins.length) await app.register(fastifyCors, { origin: corsOrigins, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] });
 
   await app.register(fastifyJwt, { secret: config.jwtSecret, sign: { expiresIn: '12h' } });
 

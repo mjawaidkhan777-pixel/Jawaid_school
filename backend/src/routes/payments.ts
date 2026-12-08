@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { applyPayment } from '../domain/billing.js';
-import { HttpError } from '../lib/errors.js';
+import { HttpError, notFound } from '../lib/errors.js';
 
 const Webhook = z.object({
   schoolId: z.uuid(),
@@ -57,4 +57,33 @@ export default async function paymentRoutes(app: FastifyInstance) {
     });
     return reply.status(outcome.status === 'duplicate' ? 200 : 201).send(outcome);
   });
+
+  /**
+   * DEMO ONLY (ALLOW_DEMO_PAYMENTS=true): pretends the gateway confirmed a payment, so the
+   * parent app can be tried before a real gateway account exists. Never enable in production.
+   */
+  if (process.env.ALLOW_DEMO_PAYMENTS === 'true') {
+    app.post('/dev/simulate-payment', { preHandler: app.requireRole('parent', 'admin') }, async (req, reply) => {
+      const { reference } = z.object({ reference: z.string().regex(/^(BAT|TOP)-[0-9A-F]{12}$/) }).parse(req.body);
+      const { rows } = await app.db.query<{ amount_minor: number; family_id: string }>(
+        reference.startsWith('BAT-')
+          ? 'SELECT amount_minor, family_id FROM payment_batches WHERE reference = $1 AND school_id = $2'
+          : `SELECT t.amount_minor, s.family_id FROM wallet_topups t JOIN students s ON s.id = t.student_id
+              WHERE t.reference = $1 AND t.school_id = $2`,
+        [reference, req.user.schoolId],
+      );
+      if (rows[0] && req.user.role === 'parent') {
+        const mine = await app.db.query('SELECT 1 FROM family_guardians WHERE family_id = $1 AND user_id = $2', [rows[0].family_id, req.user.sub]);
+        if (!mine.rowCount) throw notFound('Payment reference');
+      }
+      if (!rows[0]) throw notFound('Payment reference');
+      const outcome = await applyPayment(app.db, req.user.schoolId, {
+        reference,
+        amountMinor: rows[0].amount_minor,
+        method: 'card',
+        externalRef: `DEMO-${randomBytes(8).toString('hex')}`,
+      });
+      return reply.status(201).send(outcome);
+    });
+  }
 }

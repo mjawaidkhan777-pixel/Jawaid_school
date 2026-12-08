@@ -13,6 +13,8 @@ import { hashSecret } from '../src/lib/password.js';
 import { signWebhook } from '../src/routes/payments.js';
 import type { AppConfig } from '../src/config.js';
 
+process.env.ALLOW_DEMO_PAYMENTS = 'true';
+
 const DB_URL = process.env.TEST_DATABASE_URL ?? 'postgres://school:school@localhost:5432/school_test';
 const RS = (n: number) => n * 100;
 const PW = 'Password123!';
@@ -432,5 +434,89 @@ describe('portal endpoints', () => {
   it('serves 404 JSON for unknown API routes', async () => {
     const r = await call('GET', '/nope', 'admin');
     expect(r.status).toBe(404);
+  });
+});
+
+describe('parent app', () => {
+  it('children show wallet and today\'s gate status', async () => {
+    const r = await call('GET', '/me/children', 'parent');
+    const ahmed = r.body.find((c: any) => c.id === ids.ahmed);
+    expect(ahmed).toMatchObject({ class_name: 'Grade 9', last_scan_kind: 'gate_in' });
+    expect(r.body.find((c: any) => c.id === ids.sara).last_scan_kind).toBeNull();
+  });
+
+  it('invoice summary has outstanding total and next due date', async () => {
+    const r = await call('GET', '/me/invoices', 'parent');
+    expect(r.body.outstandingMinor).toBe(RS(18_500));
+    expect(r.body.nextDueDate).toBe('2027-01-10');
+  });
+
+  it('pay all: one reference covers every unpaid voucher', async () => {
+    const b = await call('POST', '/me/payments', 'parent', {});
+    expect(b.status).toBe(201);
+    expect(b.body).toMatchObject({ amountMinor: RS(18_500), demoPayments: true });
+    expect(b.body.invoices).toHaveLength(2);
+    expect(b.body.reference).toMatch(/^BAT-[0-9A-F]{12}$/);
+
+    expect((await webhook('raast', { schoolId, reference: b.body.reference, amountMinor: RS(100), externalRef: 'B-0' })).status).toBe(400);
+    const ok = await webhook('raast', { schoolId, reference: b.body.reference, amountMinor: RS(18_500), externalRef: 'B-1' });
+    expect(ok.body).toMatchObject({ status: 'applied', kind: 'batch', unallocatedMinor: 0 });
+    expect((await webhook('raast', { schoolId, reference: b.body.reference, amountMinor: RS(18_500), externalRef: 'B-1' })).body.status).toBe('duplicate');
+
+    const after = await call('GET', '/me/invoices', 'parent');
+    expect(after.body.outstandingMinor).toBe(0);
+    expect((await call('GET', `/me/payments/${b.body.reference}`, 'parent')).body.status).toBe('completed');
+    expect((await call('POST', '/me/payments', 'parent', {})).body.error).toBe('nothing_due');
+  });
+
+  it('surplus is recorded when a voucher was paid at the office in the meantime', async () => {
+    await call('POST', '/billing/generate', 'accounts', { period: '2027-02-01', dueDate: '2027-02-10' });
+    const b = await call('POST', '/me/payments', 'parent', {});
+    const ahmedFeb = (await call('GET', '/me/invoices?status=unpaid', 'parent')).body.invoices.find((i: any) => i.student_id === ids.ahmed);
+    await call('POST', '/payments/manual', 'accounts', { voucherNo: ahmedFeb.voucher_no, amountMinor: ahmedFeb.total_minor, method: 'cash', receiptNo: 'R-FEB' });
+    const sim = await call('POST', '/dev/simulate-payment', 'parent', { reference: b.body.reference });
+    expect(sim.body.unallocatedMinor).toBe(ahmedFeb.total_minor);
+    expect((await call('GET', '/me/invoices', 'parent')).body.outstandingMinor).toBe(0);
+  });
+
+  it('a parent cannot pay or simulate another family\'s vouchers', async () => {
+    const other = await call('POST', '/me/payments', 'otherParent', {});
+    expect(other.status).toBe(201);
+    expect((await call('POST', '/dev/simulate-payment', 'parent', { reference: other.body.reference })).status).toBe(404);
+    expect((await call('GET', `/me/payments/${other.body.reference}`, 'parent')).status).toBe(404);
+    expect((await call('POST', '/me/payments', 'parent', { invoiceIds: [other.body.invoices[0].id] })).body.error).toBe('invalid_invoices');
+  });
+
+  it('wallet top-up through demo payment', async () => {
+    const t = await call('POST', `/wallets/${ids.sara}/topups`, 'parent', { amountMinor: RS(500) });
+    await call('POST', '/dev/simulate-payment', 'parent', { reference: t.body.reference });
+    expect((await call('GET', `/wallets/${ids.sara}`, 'parent')).body.balance_minor).toBe(RS(500));
+  });
+
+  it('lists canteen items for blocking', async () => {
+    const r = await call('GET', '/me/canteen-items', 'parent');
+    expect(r.body.map((i: any) => i.category)).toContain('soft_drinks');
+  });
+
+  it('registers and removes a phone for push notifications', async () => {
+    const token = 'fcm-token-' + 'x'.repeat(40);
+    expect((await call('POST', '/me/devices', 'parent', { token, platform: 'android' })).status).toBe(204);
+    expect((await call('POST', '/me/devices', 'parent', { token, platform: 'android' })).status).toBe(204);
+    expect((await db.query('SELECT count(*)::int AS n FROM device_tokens WHERE token = $1', [token])).rows[0].n).toBe(1);
+    expect((await call('DELETE', `/me/devices/${token}`, 'parent')).status).toBe(204);
+    expect((await db.query('SELECT count(*)::int AS n FROM device_tokens')).rows[0].n).toBe(0);
+  });
+
+  it('marks all notifications read', async () => {
+    await call('POST', '/me/notifications/read', 'parent', { all: true });
+    const n = await call('GET', '/me/notifications', 'parent');
+    expect(n.body.every((x: any) => x.read_at)).toBe(true);
+  });
+
+  it('changes password', async () => {
+    expect((await call('POST', '/me/password', 'parent', { currentPassword: 'wrong', newPassword: 'NewPassword1' })).body.error).toBe('wrong_password');
+    expect((await call('POST', '/me/password', 'parent', { currentPassword: PW, newPassword: 'NewPassword1' })).status).toBe(204);
+    const login = await call('POST', '/auth/login', undefined, { schoolId, email: 'parent@t.school', password: 'NewPassword1' });
+    expect(login.status).toBe(200);
   });
 });
