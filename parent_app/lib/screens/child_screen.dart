@@ -8,13 +8,26 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'flows.dart';
+import 'academics_ui.dart';
+import 'attendance_screen.dart';
+import 'homework_screen.dart';
 import 'wallet_controls_screen.dart';
 
 class _ChildData {
-  _ChildData(this.child, this.wallet, this.scans);
+  _ChildData(
+    this.child,
+    this.all,
+    this.wallet,
+    this.scans,
+    this.attendance,
+    this.homework,
+  );
   final Child child;
+  final List<Child> all;
   final Wallet wallet;
   final List<ScanEvent> scans;
+  final AttendanceMonth attendance;
+  final List<Homework> homework;
 }
 
 /// Everything about one child: today, canteen wallet, attendance, ID card.
@@ -41,14 +54,24 @@ class ChildScreen extends StatelessWidget {
               repo.children(),
               repo.wallet(childId),
               repo.scans(childId),
+              repo.attendance(childId),
+              repo.homework(),
             ]);
-            final child = (results[0] as List<Child>).firstWhere(
-              (c) => c.id == childId,
-            );
+            final all = results[0] as List<Child>;
+            final child = all.firstWhere((c) => c.id == childId);
             return _ChildData(
               child,
+              all,
               results[1] as Wallet,
               results[2] as List<ScanEvent>,
+              results[3] as AttendanceMonth,
+              (results[4] as List<Homework>)
+                  .where(
+                    (h) =>
+                        h.studentIds.contains(childId) &&
+                        daysFromToday(h.dueOn) >= 0,
+                  )
+                  .toList(),
             );
           },
           builder: (context, d, reload) => ListView(
@@ -65,7 +88,59 @@ class ChildScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SectionHeader('Attendance'),
+                    const SectionHeader('Class attendance'),
+                    _AttendanceCard(
+                      data: d.attendance,
+                      color: color,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => AttendanceScreen(childId: childId),
+                        ),
+                      ),
+                    ),
+                    SectionHeader(
+                      'Homework due',
+                      action: d.homework.isEmpty ? null : 'See all',
+                      onAction: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => HomeworkScreen(childId: childId),
+                        ),
+                      ),
+                    ),
+                    if (d.homework.isEmpty)
+                      Surface(
+                        child: Text(
+                          'No homework due for ${d.child.firstName}.',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.ink2,
+                          ),
+                        ),
+                      )
+                    else
+                      Surface(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          children: [
+                            for (final (i, h)
+                                in d.homework.take(3).indexed) ...[
+                              if (i > 0)
+                                const Divider(indent: 74, endIndent: 16),
+                              HomeworkRow(
+                                hw: h,
+                                children: const [],
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        HomeworkScreen(childId: childId),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    const SectionHeader('Gate & bus'),
                     _Timeline(scans: d.scans),
                     const SectionHeader('Canteen activity'),
                     _Transactions(wallet: d.wallet),
@@ -647,6 +722,60 @@ class _CardSection extends StatelessWidget {
               label: const Text('Block lost card'),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// This year's attendance at a glance; opens the full calendar.
+class _AttendanceCard extends StatelessWidget {
+  const _AttendanceCard({
+    required this.data,
+    required this.color,
+    required this.onTap,
+  });
+  final AttendanceMonth data;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final y = data.yearSummary;
+    final m = data.summary;
+    final text = Theme.of(context).textTheme;
+    final month = [
+      '${m.present} present',
+      if (m.late > 0) '${m.late} late',
+      if (m.absent > 0) '${m.absent} absent',
+      if (m.leave > 0) '${m.leave} leave',
+    ].join(' · ');
+    return Surface(
+      onTap: onTap,
+      child: Row(
+        children: [
+          PercentRing(percent: y.percent, color: color, size: 72, stroke: 8),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('This school year', style: text.labelMedium),
+                const SizedBox(height: 2),
+                Text(
+                  y.days == 0
+                      ? 'Nothing marked yet'
+                      : 'In class ${y.present + y.late} of ${y.days} days',
+                  style: text.titleMedium,
+                ),
+                if (m.days > 0) ...[
+                  const SizedBox(height: 4),
+                  Text('This month: $month', style: text.bodySmall),
+                ],
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.faint),
         ],
       ),
     );

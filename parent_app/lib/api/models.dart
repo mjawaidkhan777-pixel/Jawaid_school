@@ -412,3 +412,172 @@ class PendingPayment {
   final bool demoPayments;
   final int? voucherCount;
 }
+
+// ---------------------------------------------------------------- academics
+
+/// One piece of homework for a class. [studentIds] are the parent's children in that class.
+class Homework {
+  Homework({
+    required this.id,
+    required this.subject,
+    required this.title,
+    this.details,
+    required this.assignedOn,
+    required this.dueOn,
+    required this.className,
+    this.teacherName,
+    required this.studentIds,
+  });
+  final String id;
+  final String subject;
+  final String title;
+  final String? details;
+  final String assignedOn; // YYYY-MM-DD
+  final String dueOn; // YYYY-MM-DD
+  final String className;
+  final String? teacherName;
+  final List<String> studentIds;
+
+  factory Homework.fromJson(Map<String, dynamic> j) => Homework(
+    id: j['id'] as String,
+    subject: j['subject'] as String,
+    title: j['title'] as String,
+    details: j['details'] as String?,
+    assignedOn: j['assigned_on'] as String,
+    dueOn: j['due_on'] as String,
+    className: j['class_name'] as String? ?? '',
+    teacherName: j['teacher_name'] as String?,
+    studentIds: _strings(j['student_ids']),
+  );
+}
+
+class AttendanceSummary {
+  AttendanceSummary({
+    required this.present,
+    required this.absent,
+    required this.late,
+    required this.leave,
+    required this.days,
+    this.percent,
+  });
+  final int present, absent, late, leave, days;
+
+  /// Present + late, out of marked days. Null when nothing is marked yet.
+  final double? percent;
+
+  factory AttendanceSummary.fromJson(Map<String, dynamic> j) =>
+      AttendanceSummary(
+        present: _int(j['present']),
+        absent: _int(j['absent']),
+        late: _int(j['late']),
+        leave: _int(j['leave']),
+        days: _int(j['days']),
+        percent: (j['percent'] as num?)?.toDouble(),
+      );
+}
+
+class AttendanceDay {
+  AttendanceDay({required this.date, required this.status, this.note});
+  final String date; // YYYY-MM-DD
+  final String status; // present | absent | late | leave
+  final String? note;
+}
+
+class AttendanceMonth {
+  AttendanceMonth({
+    required this.month,
+    required this.days,
+    required this.holidays,
+    required this.summary,
+    required this.yearSummary,
+  });
+  final String month; // YYYY-MM
+  final Map<String, AttendanceDay> days; // by date
+  final List<SchoolEvent> holidays;
+  final AttendanceSummary summary;
+  final AttendanceSummary yearSummary;
+
+  factory AttendanceMonth.fromJson(Map<String, dynamic> j) => AttendanceMonth(
+    month: j['month'] as String,
+    days: {
+      for (final d in (j['days'] as List).cast<Map<String, dynamic>>())
+        d['date'] as String: AttendanceDay(
+          date: d['date'] as String,
+          status: d['status'] as String,
+          note: d['note'] as String?,
+        ),
+    },
+    holidays: (j['holidays'] as List)
+        .map((e) => SchoolEvent.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    summary: AttendanceSummary.fromJson(j['summary'] as Map<String, dynamic>),
+    yearSummary: AttendanceSummary.fromJson(
+      j['yearSummary'] as Map<String, dynamic>,
+    ),
+  );
+
+  /// The holiday covering [date], if any.
+  SchoolEvent? holidayOn(String date) {
+    for (final h in holidays) {
+      if (date.compareTo(h.startsOn) >= 0 && date.compareTo(h.endsOn) <= 0) {
+        return h;
+      }
+    }
+    return null;
+  }
+}
+
+class Notice {
+  Notice({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.pinned,
+    required this.createdAt,
+    this.className,
+    this.author,
+  });
+  final String id;
+  final String title;
+  final String body;
+  final bool pinned;
+  final DateTime createdAt;
+  final String? className; // null = whole school
+  final String? author;
+
+  factory Notice.fromJson(Map<String, dynamic> j) => Notice(
+    id: j['id'] as String,
+    title: j['title'] as String,
+    body: j['body'] as String,
+    pinned: j['pinned'] as bool? ?? false,
+    createdAt: _date(j['created_at'])!,
+    className: j['class_name'] as String?,
+    author: j['author'] as String?,
+  );
+}
+
+/// An entry in the school calendar.
+class SchoolEvent {
+  SchoolEvent({
+    required this.title,
+    required this.kind,
+    required this.startsOn,
+    required this.endsOn,
+    this.details,
+  });
+  final String title;
+  final String kind; // holiday | exam | event | meeting
+  final String startsOn;
+  final String endsOn;
+  final String? details;
+
+  bool get multiDay => endsOn != startsOn;
+
+  factory SchoolEvent.fromJson(Map<String, dynamic> j) => SchoolEvent(
+    title: j['title'] as String,
+    kind: j['kind'] as String,
+    startsOn: j['starts_on'] as String,
+    endsOn: j['ends_on'] as String,
+    details: j['details'] as String?,
+  );
+}

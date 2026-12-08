@@ -10,13 +10,33 @@ import '../widgets/common.dart';
 import 'child_screen.dart';
 import 'flows.dart';
 import 'home_shell.dart';
-import 'notifications_screen.dart';
+import 'academics_ui.dart';
+import 'attendance_screen.dart';
+import 'calendar_screen.dart';
+import 'homework_screen.dart';
+import 'notice_board_screen.dart';
 
 class _HomeData {
-  _HomeData(this.children, this.fees, this.alerts);
+  _HomeData(
+    this.children,
+    this.fees,
+    this.alerts,
+    this.homework,
+    this.events,
+    this.notices,
+  );
   final List<Child> children;
   final InvoiceSummary fees;
   final List<AppNotification> alerts;
+  final List<Homework> homework;
+  final List<SchoolEvent> events;
+  final List<Notice> notices;
+
+  List<Homework> get dueHomework =>
+      homework.where((h) => daysFromToday(h.dueOn) >= 0).toList();
+
+  /// The newest pinned notice, shown on the home screen.
+  Notice? get pinned => notices.where((n) => n.pinned).firstOrNull;
 }
 
 /// The first thing a parent sees: what matters today, answered without tapping.
@@ -35,6 +55,9 @@ class HomeScreen extends StatelessWidget {
               repo.children(),
               repo.invoices(),
               repo.notifications(),
+              repo.homework(),
+              repo.calendar(),
+              repo.notices(),
             ]);
             final alerts = r[2] as List<AppNotification>;
             if (context.mounted) {
@@ -46,6 +69,9 @@ class HomeScreen extends StatelessWidget {
               r[0] as List<Child>,
               r[1] as InvoiceSummary,
               alerts,
+              r[3] as List<Homework>,
+              r[4] as List<SchoolEvent>,
+              r[5] as List<Notice>,
             );
           },
           builder: (context, d, reload) {
@@ -65,6 +91,11 @@ class HomeScreen extends StatelessWidget {
                 ),
               );
               await reload();
+            }
+
+            Future<void> open(Widget screen) async {
+              await Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => screen));
             }
 
             return ListView(
@@ -131,29 +162,10 @@ class HomeScreen extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: QuickAction(
-                                  icon: Icons.receipt_long_rounded,
-                                  label: 'Pay fees',
-                                  color: Theme.of(context).colorScheme.primary,
-                                  onTap: () => shell?.goTo(1),
-                                ),
-                              ),
-                              Expanded(
-                                child: QuickAction(
-                                  icon: Icons.account_balance_wallet_rounded,
-                                  label: 'Top up canteen',
-                                  color: const Color(0xFF10B981),
-                                  onTap: () async {
-                                    final c = await pickChild(
-                                      context,
-                                      d.children,
-                                      title: 'Top up whose wallet?',
-                                    );
-                                    if (c != null &&
-                                        context.mounted &&
-                                        await topUpFlow(context, c)) {
-                                      await reload();
-                                    }
-                                  },
+                                  icon: Icons.menu_book_rounded,
+                                  label: 'Homework',
+                                  color: const Color(0xFF8B5CF6),
+                                  onTap: () => open(const HomeworkScreen()),
                                 ),
                               ),
                               Expanded(
@@ -161,68 +173,106 @@ class HomeScreen extends StatelessWidget {
                                   icon: Icons.event_available_rounded,
                                   label: 'Attendance',
                                   color: const Color(0xFF6366F1),
-                                  onTap: () async {
-                                    final c = await pickChild(
-                                      context,
-                                      d.children,
-                                      title: 'Whose attendance?',
-                                    );
-                                    if (c != null && context.mounted) {
-                                      await openChild(c);
-                                    }
-                                  },
+                                  onTap: () => open(const AttendanceScreen()),
                                 ),
                               ),
                               Expanded(
                                 child: QuickAction(
-                                  icon: Icons.credit_card_off_rounded,
-                                  label: 'Lost card',
-                                  color: AppColors.danger,
-                                  onTap: () async {
-                                    final c = await pickChild(
-                                      context,
-                                      d.children,
-                                      title: 'Whose card is lost?',
-                                    );
-                                    if (c != null &&
-                                        context.mounted &&
-                                        await blockCardFlow(context, c)) {
-                                      await reload();
-                                    }
-                                  },
+                                  icon: Icons.calendar_month_rounded,
+                                  label: 'Calendar',
+                                  color: const Color(0xFF0EA5E9),
+                                  onTap: () =>
+                                      open(const SchoolCalendarScreen()),
+                                ),
+                              ),
+                              Expanded(
+                                child: QuickAction(
+                                  icon: Icons.campaign_rounded,
+                                  label: 'Notices',
+                                  color: const Color(0xFFF59E0B),
+                                  onTap: () => open(const NoticeBoardScreen()),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                      SectionHeader(
-                        'Latest',
-                        action: d.alerts.isEmpty ? null : 'See all',
-                        onAction: () => shell?.goTo(2),
-                      ),
-                      if (d.alerts.isEmpty)
-                        const Surface(
-                          child: EmptyState(
-                            icon: Icons.notifications_none_rounded,
-                            title: 'No news yet',
-                            message: 'Arrivals, payments and school news will show here.',
+                        SectionHeader(
+                          'Homework due',
+                          action: 'See all',
+                          onAction: () => open(const HomeworkScreen()),
+                        ),
+                        if (d.dueHomework.isEmpty)
+                          Surface(
+                            child: Row(
+                              children: [
+                                const IconBadge(
+                                  Icons.task_alt_rounded,
+                                  color: Color(0xFF10B981),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(
+                                    'No homework due. New homework will appear here.',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Surface(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              children: [
+                                for (final (i, h)
+                                    in d.dueHomework.take(3).indexed) ...[
+                                  if (i > 0)
+                                    const Divider(indent: 74, endIndent: 16),
+                                  HomeworkRow(
+                                    hw: h,
+                                    children: d.children,
+                                    onTap: () => open(const HomeworkScreen()),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
-                        )
-                      else
+                      ],
+                      if (d.pinned != null) ...[
+                        const SectionHeader('Notice board'),
+                        NoticeCard(
+                          n: d.pinned!,
+                          maxLines: 3,
+                          onTap: () => open(const NoticeBoardScreen()),
+                        ),
+                      ],
+                      if (d.events.isNotEmpty) ...[
+                        SectionHeader(
+                          'Coming up',
+                          action: 'Calendar',
+                          onAction: () => open(const SchoolCalendarScreen()),
+                        ),
                         Surface(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Column(
                             children: [
-                              for (final (i, n)
-                                  in d.alerts.take(3).indexed) ...[
+                              for (final (i, e)
+                                  in d.events.take(3).indexed) ...[
                                 if (i > 0)
-                                  const Divider(indent: 76, endIndent: 16),
-                                AlertTile(n: n, compact: true),
+                                  const Divider(indent: 78, endIndent: 16),
+                                EventRow(
+                                  e: e,
+                                  onTap: () =>
+                                      open(const SchoolCalendarScreen()),
+                                ),
                               ],
                             ],
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),

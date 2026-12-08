@@ -181,4 +181,63 @@ void main() {
     // Layout overflows are reported as test exceptions, so reaching here is the check.
     expect(find.text('Canteen balance'), findsOneWidget);
   });
+
+  testWidgets('home shows homework due and the pinned notice', (tester) async {
+    await startApp(tester, signedIn: true);
+    expect(find.text('Exercise 4.2, Q1–Q10'), findsOneWidget);
+    expect(
+      find.text('Old essay'),
+      findsNothing,
+    ); // past homework stays off home
+    await tester.ensureVisible(find.text('Winter vacation'));
+    expect(find.text('Winter vacation'), findsOneWidget);
+    expect(find.text('Sports day'), findsOneWidget);
+  });
+
+  testWidgets('homework screen groups by due day and filters by child', (
+    tester,
+  ) async {
+    await startApp(tester, signedIn: true);
+    await tester.ensureVisible(find.text('Homework').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Homework').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Due today'), findsOneWidget);
+    expect(find.text('Due tomorrow'), findsOneWidget);
+    expect(find.text('Earlier'), findsOneWidget);
+
+    await tester.tap(find.text('Ahmed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Exercise 4.2, Q1–Q10'), findsOneWidget);
+    expect(find.text('Label the parts of a plant cell'), findsNothing);
+  });
+
+  testWidgets('attendance shows the year and the days to note', (tester) async {
+    await startApp(tester, signedIn: true);
+    await tester.ensureVisible(find.text('Attendance').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Attendance').first);
+    await tester.pumpAndSettle();
+    expect(find.text('95%'), findsOneWidget);
+    expect(find.text('In class 19 of 20 days'), findsOneWidget);
+    await tester.ensureVisible(find.text('Fever'));
+    expect(find.text('Fever'), findsOneWidget);
+    expect(find.text('Absent'), findsWidgets);
+  });
+
+  testWidgets('academic screens fit with large phone text (130%)', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await startApp(tester, signedIn: true);
+    for (final screen in ['Homework', 'Attendance', 'Calendar', 'Notices']) {
+      await tester.ensureVisible(find.text(screen).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(screen).first);
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
+  });
 }

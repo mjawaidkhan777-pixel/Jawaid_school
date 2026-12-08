@@ -151,12 +151,93 @@ class FakeServer {
         return json({'id': 'card-c2', 'status': 'revoked'});
       case ('GET', '/me/notifications'):
         return json([]);
+      case ('GET', '/me/homework'):
+        return json([
+          _homework('h1', 'Mathematics', 'Exercise 4.2, Q1–Q10', 0, ['c1']),
+          _homework('h2', 'Science', 'Label the parts of a plant cell', 1, [
+            'c2',
+          ]),
+          _homework('h3', 'English', 'Old essay', -3, ['c2']),
+        ]);
+      case ('GET', '/me/notices'):
+        return json([
+          {
+            'id': 'n1',
+            'class_id': null,
+            'class_name': null,
+            'title': 'Winter vacation',
+            'body': 'School is closed from 22 December.',
+            'pinned': true,
+            'created_at': DateTime.now().toUtc().toIso8601String(),
+            'author': 'School Admin',
+          },
+        ]);
+      case ('GET', '/calendar'):
+        return json([
+          {
+            'id': 'e1',
+            'title': 'Sports day',
+            'kind': 'event',
+            'starts_on': _day(3),
+            'ends_on': _day(3),
+            'details': null,
+          },
+        ]);
+      case ('GET', final p) when p.endsWith('/attendance'):
+        final today = DateTime.now();
+        final month = '${today.year}-${today.month.toString().padLeft(2, '0')}';
+        return json({
+          'month': req.url.queryParameters['month'] ?? month,
+          'days': [
+            {'date': _day(0), 'status': 'absent', 'note': 'Fever'},
+          ],
+          'holidays': <Object>[],
+          'summary': {
+            'present': 0,
+            'absent': 1,
+            'late': 0,
+            'leave': 0,
+            'days': 1,
+            'percent': 0,
+          },
+          'yearSummary': {
+            'present': 18,
+            'absent': 1,
+            'late': 1,
+            'leave': 0,
+            'days': 20,
+            'percent': 95,
+          },
+        });
     }
     return json({
       'error': 'not_found',
       'message': 'No fake for ${req.method} $path',
     }, 404);
   });
+
+  static String _day(int offset) {
+    final d = DateTime.now().add(Duration(days: offset));
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  Map<String, dynamic> _homework(
+    String id,
+    String subject,
+    String title,
+    int dueIn,
+    List<String> kids,
+  ) => {
+    'id': id,
+    'subject': subject,
+    'title': title,
+    'details': null,
+    'assigned_on': _day(dueIn - 2),
+    'due_on': _day(dueIn),
+    'class_name': kids.first == 'c1' ? 'Grade 9' : 'Grade 6',
+    'teacher_name': 'Ayesha Malik',
+    'student_ids': kids,
+  };
 
   Map<String, dynamic> _child(
     String id,

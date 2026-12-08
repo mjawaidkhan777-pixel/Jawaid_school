@@ -1,0 +1,604 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../api/models.dart';
+import '../ui/kit.dart';
+import '../ui/tokens.dart';
+import '../util/format.dart';
+
+/// Shared look for homework, attendance, calendar and notices.
+
+/// Each subject gets its own icon and colour, so a list of homework is easy to scan.
+({IconData icon, Color color}) subjectStyle(String subject) {
+  final s = subject.toLowerCase();
+  bool has(List<String> words) => words.any(s.contains);
+  if (has(['math'])) {
+    return (icon: Icons.calculate_rounded, color: const Color(0xFF3B82F6));
+  }
+  if (has(['english', 'reading', 'phonics'])) {
+    return (icon: Icons.menu_book_rounded, color: const Color(0xFF8B5CF6));
+  }
+  if (has(['urdu'])) {
+    return (icon: Icons.history_edu_rounded, color: const Color(0xFF14B8A6));
+  }
+  if (has(['science', 'physics', 'chemistry', 'biology'])) {
+    return (icon: Icons.science_rounded, color: const Color(0xFF10B981));
+  }
+  if (has(['islam', 'quran', 'nazra'])) {
+    return (icon: Icons.mosque_rounded, color: const Color(0xFF16A34A));
+  }
+  if (has(['computer', 'ict', 'coding'])) {
+    return (icon: Icons.computer_rounded, color: const Color(0xFF0EA5E9));
+  }
+  if (has(['social', 'history', 'geography', 'pak'])) {
+    return (icon: Icons.public_rounded, color: const Color(0xFFF97316));
+  }
+  if (has(['art', 'drawing', 'music'])) {
+    return (icon: Icons.palette_rounded, color: const Color(0xFFEC4899));
+  }
+  return (icon: Icons.assignment_rounded, color: const Color(0xFF64748B));
+}
+
+({String label, Color fg, Color bg}) attendanceStyle(
+  String status,
+) => switch (status) {
+  'present' => (
+    label: 'Present',
+    fg: AppColors.success,
+    bg: AppColors.successSoft,
+  ),
+  'absent' => (label: 'Absent', fg: AppColors.danger, bg: AppColors.dangerSoft),
+  'late' => (label: 'Late', fg: AppColors.warning, bg: AppColors.warningSoft),
+  'leave' => (label: 'Leave', fg: AppColors.info, bg: AppColors.infoSoft),
+  _ => (label: status, fg: AppColors.ink2, bg: const Color(0xFFF1F5F9)),
+};
+
+({String label, IconData icon, Color color}) eventStyle(String kind) =>
+    switch (kind) {
+      'holiday' => (
+        label: 'Holiday',
+        icon: Icons.celebration_rounded,
+        color: const Color(0xFF10B981),
+      ),
+      'exam' => (
+        label: 'Exams',
+        icon: Icons.edit_note_rounded,
+        color: const Color(0xFFEF4444),
+      ),
+      'meeting' => (
+        label: 'Meeting',
+        icon: Icons.groups_rounded,
+        color: const Color(0xFF3B82F6),
+      ),
+      _ => (
+        label: 'Event',
+        icon: Icons.star_rounded,
+        color: const Color(0xFFF59E0B),
+      ),
+    };
+
+/// Calendar-page style date: "DEC" over a big "25".
+class DateTile extends StatelessWidget {
+  const DateTile(
+    this.isoDate, {
+    super.key,
+    required this.color,
+    this.size = 52,
+  });
+  final String isoDate;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = DateTime.parse(isoDate);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: tint(color, 0.12),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      padding: const EdgeInsets.all(4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              monthShort(d.month).toUpperCase(),
+              style: TextStyle(
+                color: color,
+                fontSize: size * 0.2,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+                height: 1.1,
+              ),
+            ),
+            Text(
+              '${d.day}',
+              style: TextStyle(
+                color: shade(color, -0.12),
+                fontSize: size * 0.4,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Round progress ring with the percentage in the middle.
+class PercentRing extends StatelessWidget {
+  const PercentRing({
+    super.key,
+    required this.percent,
+    required this.color,
+    this.size = 96,
+    this.stroke = 10,
+  });
+  final double? percent;
+  final Color color;
+  final double size;
+  final double stroke;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = percent;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _RingPainter(
+          value: (p ?? 0) / 100,
+          color: color,
+          stroke: stroke,
+        ),
+        child: Center(
+          child: FittedBox(
+            child: Padding(
+              padding: EdgeInsets.all(stroke + 4),
+              child: Text(
+                p == null ? '–' : '${p.round()}%',
+                style: TextStyle(
+                  fontSize: size * 0.24,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.ink,
+                  fontFeatures: tabular,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({
+    required this.value,
+    required this.color,
+    required this.stroke,
+  });
+  final double value;
+  final Color color;
+  final double stroke;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final r = rect.deflate(stroke / 2);
+    final track = Paint()
+      ..color = tint(color, 0.14)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    canvas.drawArc(r, 0, math.pi * 2, false, track);
+    if (value <= 0) return;
+    final arc = Paint()
+      ..shader = SweepGradient(
+        startAngle: -math.pi / 2,
+        endAngle: math.pi * 1.5,
+        colors: [shade(color, 0.08), shade(color, -0.1)],
+        transform: const GradientRotation(-math.pi / 2),
+      ).createShader(rect)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = stroke;
+    canvas.drawArc(
+      r,
+      -math.pi / 2,
+      math.pi * 2 * value.clamp(0, 1),
+      false,
+      arc,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      old.value != value || old.color != color;
+}
+
+/// A row of child chips (with an optional "All") to switch whose things are shown.
+class ChildSwitcher extends StatelessWidget {
+  const ChildSwitcher({
+    super.key,
+    required this.children,
+    required this.selected,
+    required this.onSelect,
+    this.allowAll = false,
+  });
+  final List<Child> children;
+
+  /// Null = "All".
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+  final bool allowAll;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.length < 2 && !allowAll) return const SizedBox.shrink();
+    final brand = Theme.of(context).colorScheme.primary;
+    Widget chip({
+      required String label,
+      required bool on,
+      required Color color,
+      Widget? leading,
+      required VoidCallback onTap,
+    }) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(Radii.pill),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.fromLTRB(leading == null ? 16 : 5, 5, 16, 5),
+            decoration: BoxDecoration(
+              color: on ? color : AppColors.surface,
+              borderRadius: BorderRadius.circular(Radii.pill),
+              border: Border.all(
+                color: on ? color : AppColors.line,
+                width: 1.5,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (leading != null) ...[leading, const SizedBox(width: 8)],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                    color: on ? Colors.white : AppColors.ink2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: Gap.page),
+        children: [
+          if (allowAll)
+            chip(
+              label: 'All',
+              on: selected == null,
+              color: brand,
+              onTap: () => onSelect(null),
+            ),
+          for (final (i, c) in children.indexed)
+            chip(
+              label: c.firstName,
+              on: selected == c.id,
+              color: AppColors.kid(i),
+              leading: KidAvatar(
+                initials: c.initials,
+                color: AppColors.kid(i),
+                photoPath: c.photoPath,
+                size: 30,
+                ring: selected == c.id,
+              ),
+              onTap: () => onSelect(c.id),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Overlapping little avatars for "which of my children".
+class KidStack extends StatelessWidget {
+  const KidStack({
+    super.key,
+    required this.all,
+    required this.ids,
+    this.size = 26,
+  });
+  final List<Child> all;
+  final List<String> ids;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final kids = [
+      for (final (i, c) in all.indexed)
+        if (ids.contains(c.id)) (i, c),
+    ];
+    if (kids.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      width: size + (kids.length - 1) * size * 0.62,
+      height: size,
+      child: Stack(
+        children: [
+          for (final (n, (i, c)) in kids.indexed)
+            Positioned(
+              left: n * size * 0.62,
+              child: KidAvatar(
+                initials: c.initials,
+                color: AppColors.kid(i),
+                photoPath: c.photoPath,
+                size: size,
+                ring: true,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One homework item as a card.
+class HomeworkCard extends StatelessWidget {
+  const HomeworkCard({
+    super.key,
+    required this.hw,
+    required this.children,
+    this.showDue = true,
+  });
+  final Homework hw;
+  final List<Child> children;
+
+  /// Off when the list is already grouped under "Due today" etc.
+  final bool showDue;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = subjectStyle(hw.subject);
+    final diff = daysFromToday(hw.dueOn);
+    final tone = diff == 0
+        ? Tone.warning
+        : diff == 1
+        ? Tone.brand
+        : Tone.neutral;
+    final names = [
+      for (final c in children)
+        if (hw.studentIds.contains(c.id)) c.firstName,
+    ].join(' & ');
+    return Surface(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              IconBadge(s.icon, color: s.color, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  hw.subject.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: s.color,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              if (showDue)
+                Flexible(
+                  child: Pill(
+                    dueLabel(hw.dueOn),
+                    tone: tone,
+                    icon: Icons.schedule_rounded,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            hw.title,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(height: 1.3),
+          ),
+          if (hw.details != null && hw.details!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              hw.details!,
+              style: const TextStyle(color: AppColors.ink2, height: 1.4),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              KidStack(all: children, ids: hw.studentIds),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  [
+                    if (names.isNotEmpty) names,
+                    hw.className,
+                    if (hw.teacherName != null) hw.teacherName!,
+                  ].join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Compact one-line homework row (home screen, child page).
+class HomeworkRow extends StatelessWidget {
+  const HomeworkRow({
+    super.key,
+    required this.hw,
+    required this.children,
+    this.onTap,
+  });
+  final Homework hw;
+  final List<Child> children;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = subjectStyle(hw.subject);
+    final names = [
+      for (final c in children)
+        if (hw.studentIds.contains(c.id)) c.firstName,
+    ].join(' & ');
+    final diff = daysFromToday(hw.dueOn);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            IconBadge(s.icon, color: s.color, size: 44),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hw.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [if (names.isNotEmpty) names, hw.subject].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              diff <= 1
+                  ? relativeDay(hw.dueOn)
+                  : shortDay(hw.dueOn).split(' ').first,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: diff == 0 ? AppColors.warning : AppColors.ink2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact calendar row: date tile, title, kind and dates.
+class EventRow extends StatelessWidget {
+  const EventRow({super.key, required this.e, this.onTap});
+  final SchoolEvent e;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = eventStyle(e.kind);
+    final days = daysFromToday(e.startsOn);
+    final when = days <= 0
+        ? (e.multiDay ? 'Now on' : 'Today')
+        : days == 1
+        ? 'Tomorrow'
+        : 'In $days days';
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            DateTile(e.startsOn, color: s.color, size: 48),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    e.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${s.label} · ${dateRange(e.startsOn, e.endsOn)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              when,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: days <= 1 ? s.color : AppColors.ink2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -109,4 +109,28 @@ class ParentRepository {
     '/me/password',
     {'currentPassword': current, 'newPassword': next},
   );
+
+  Future<List<Homework>> homework() async =>
+      (await api.get('/me/homework') as List)
+          .map((e) => Homework.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  /// [month] is "YYYY-MM"; null = this month.
+  Future<AttendanceMonth> attendance(
+    String studentId, {
+    String? month,
+  }) async => AttendanceMonth.fromJson(
+    await api.get(
+      '/students/$studentId/attendance${month == null ? '' : '?month=$month'}',
+    ) as Map<String, dynamic>,
+  );
+
+  Future<List<Notice>> notices() async => (await api.get('/me/notices') as List)
+      .map((e) => Notice.fromJson(e as Map<String, dynamic>))
+      .toList();
+
+  Future<List<SchoolEvent>> calendar() async =>
+      (await api.get('/calendar') as List)
+          .map((e) => SchoolEvent.fromJson(e as Map<String, dynamic>))
+          .toList();
 }

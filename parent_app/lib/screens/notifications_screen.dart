@@ -16,6 +16,7 @@ import '../widgets/common.dart';
   ),
   'fees' => (icon: Icons.receipt_long_rounded, color: const Color(0xFF0EA5E9)),
   'wallet' => (icon: Icons.restaurant_rounded, color: const Color(0xFF10B981)),
+  'homework' => (icon: Icons.menu_book_rounded, color: const Color(0xFF8B5CF6)),
   _ => (icon: Icons.campaign_rounded, color: const Color(0xFFF59E0B)),
 };
 

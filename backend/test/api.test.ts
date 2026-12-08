@@ -603,3 +603,126 @@ describe('parent app', () => {
     expect(login.status).toBe(200);
   });
 });
+
+describe('academics: classes, register, homework, notices, calendar', () => {
+  const today = () => db.query<{ d: string }>(`SELECT ((now() AT TIME ZONE 'Asia/Karachi')::date)::text AS d`).then((r) => r.rows[0].d);
+
+  it('assigns a teacher to classes', async () => {
+    const u = await call('POST', '/users', 'admin', { email: 'teacher@t.school', fullName: 'Ayesha Malik', role: 'teacher', password: PW });
+    expect(u.status).toBe(201);
+    ids.teacher = u.body.id;
+    tokens.teacher = (await call('POST', '/auth/login', undefined, { schoolId, email: 'teacher@t.school', password: PW })).body.token;
+
+    expect((await call('GET', '/users?role=teacher', 'admin')).body.map((x: any) => x.id)).toEqual([ids.teacher]);
+    // Gate staff cannot be made teachers.
+    expect((await call('PUT', `/classes/${ids.g9}/teachers`, 'admin', { teachers: [{ userId: ids.gate }] })).body.error).toBe('not_teacher');
+    expect((await call('PUT', `/classes/${ids.g9}/teachers`, 'admin', { teachers: [{ userId: ids.teacher, isClassTeacher: true }] })).status).toBe(200);
+    expect((await call('PUT', `/classes/${ids.g9}/teachers`, 'teacher', { teachers: [] })).status).toBe(403);
+
+    const mine = await call('GET', '/teacher/classes', 'teacher');
+    expect(mine.body.classes).toHaveLength(1);
+    expect(mine.body.classes[0]).toMatchObject({ name: 'Grade 9', is_class_teacher: true, student_count: 1, marked_today: 0 });
+    expect((await call('GET', '/teacher/classes', 'admin')).body.classes).toHaveLength(3);
+    expect((await call('GET', '/teacher/classes', 'parent')).status).toBe(403);
+  });
+
+  it('pre-fills the register from gate scans and only lets the class teacher use it', async () => {
+    const reg = await call('GET', `/classes/${ids.g9}/attendance`, 'teacher');
+    expect(reg.status).toBe(200);
+    expect(reg.body.taken).toBe(false);
+    expect(reg.body.students[0]).toMatchObject({ id: ids.ahmed, status: null, suggested: 'present' });
+    expect(reg.body.students[0].arrived_at).toBeTruthy();
+    expect((await call('GET', `/classes/${ids.g6}/attendance`, 'teacher')).status).toBe(403);
+  });
+
+  it('saves the register and tells parents once about an absence', async () => {
+    const date = await today();
+    const before = (await db.query('SELECT count(*)::int AS n FROM notifications WHERE user_id = $1', [ids.parent])).rows[0].n;
+    const save = (status: string, who = 'teacher', d = date) =>
+      call('PUT', `/classes/${ids.g9}/attendance`, who, { date: d, records: [{ studentId: ids.ahmed, status }] });
+
+    expect((await save('absent')).body).toMatchObject({ saved: 1, parentsNotified: 1 });
+    expect((await save('absent')).body.parentsNotified).toBe(0); // saved again: no second alert
+    const n = await call('GET', '/me/notifications', 'parent');
+    expect(n.body[0]).toMatchObject({ category: 'attendance', title: 'Ahmed was marked absent' });
+    expect(n.body[0].body).toContain('today');
+    expect((await db.query('SELECT count(*)::int AS n FROM notifications WHERE user_id = $1', [ids.parent])).rows[0].n).toBe(before + 1);
+
+    expect((await save('present')).body.parentsNotified).toBe(0);
+    expect((await call('GET', `/classes/${ids.g9}/attendance`, 'teacher')).body.taken).toBe(true);
+
+    // Not a future day, and not a child from another class.
+    expect((await save('present', 'teacher', '2999-01-01')).body.error).toBe('future_date');
+    const wrong = await call('PUT', `/classes/${ids.g9}/attendance`, 'teacher', { date, records: [{ studentId: ids.sara, status: 'present' }] });
+    expect(wrong.body.error).toBe('not_in_class');
+  });
+
+  it("shows a child's month with a summary, only to their family and staff", async () => {
+    const date = await today();
+    // Two earlier days: one late, one absent.
+    for (const [d, status] of [[-1, 'late'], [-2, 'absent']] as const) {
+      const day = (await db.query<{ d: string }>(`SELECT ($1::date + $2::int)::text AS d`, [date, d])).rows[0].d;
+      await call('PUT', `/classes/${ids.g9}/attendance`, 'admin', { date: day, records: [{ studentId: ids.ahmed, status }] });
+    }
+    const all = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM attendance_records WHERE student_id = $1', [ids.ahmed]);
+    expect(all.rows[0].n).toBe(3);
+
+    const r = await call('GET', `/students/${ids.ahmed}/attendance`, 'parent');
+    expect(r.status).toBe(200);
+    expect(r.body.month).toBe(date.slice(0, 7));
+    expect(r.body.days.find((d: any) => d.date === date).status).toBe('present');
+    expect(r.body.yearSummary).toMatchObject({ present: 1, late: 1, absent: 1, days: 3, percent: 66.7 });
+    expect((await call('GET', `/students/${ids.ahmed}/attendance`, 'otherParent')).status).toBe(404);
+    expect((await call('GET', `/students/${ids.ahmed}/attendance`, 'gate')).status).toBe(403);
+  });
+
+  it('posts homework, alerts the class families and shows it to parents', async () => {
+    const date = await today();
+    const due = (await db.query<{ d: string }>(`SELECT ($1::date + 3)::text AS d`, [date])).rows[0].d;
+    expect((await call('POST', `/classes/${ids.g9}/homework`, 'teacher', { subject: 'Maths', title: 'Old', dueOn: '2000-01-01' })).body.error).toBe('due_in_past');
+    expect((await call('POST', `/classes/${ids.g6}/homework`, 'teacher', { subject: 'Maths', title: 'X', dueOn: due })).status).toBe(403);
+
+    const h = await call('POST', `/classes/${ids.g9}/homework`, 'teacher', { subject: 'Maths', title: 'Exercise 4.2, questions 1-10', details: 'Show working.', dueOn: due });
+    expect(h.status).toBe(201);
+    ids.homework = h.body.id;
+
+    const mine = await call('GET', '/me/homework', 'parent');
+    expect(mine.body).toHaveLength(1);
+    expect(mine.body[0]).toMatchObject({ subject: 'Maths', class_name: 'Grade 9', due_on: due, teacher_name: 'Ayesha Malik', student_ids: [ids.ahmed] });
+    expect((await call('GET', '/me/homework', 'otherParent')).body).toHaveLength(0);
+    const n = await call('GET', '/me/notifications', 'parent');
+    expect(n.body[0]).toMatchObject({ category: 'homework', title: 'New Maths homework' });
+
+    expect((await call('GET', `/classes/${ids.g9}/homework`, 'teacher')).body[0].mine).toBe(true);
+    expect((await call('DELETE', `/homework/${ids.homework}`, 'teacher')).status).toBe(204);
+    expect((await call('GET', '/me/homework', 'parent')).body).toHaveLength(0);
+  });
+
+  it('notice board: school-wide and per class, pinned first', async () => {
+    expect((await call('POST', '/notices', 'teacher', { title: 'All school', body: 'x' })).status).toBe(403);
+    expect((await call('POST', '/notices', 'admin', { title: 'Winter uniform', body: 'From Monday, winter uniform for everyone.', pinned: true })).status).toBe(201);
+    expect((await call('POST', '/notices', 'teacher', { title: 'Grade 9 trip', body: 'Museum visit on Friday.', classId: ids.g9 })).status).toBe(201);
+
+    const mine = await call('GET', '/me/notices', 'parent');
+    expect(mine.body.map((x: any) => x.title)).toEqual(['Winter uniform', 'Grade 9 trip']);
+    // Zara's family is in Grade 2: they see the school notice only.
+    expect((await call('GET', '/me/notices', 'otherParent')).body.map((x: any) => x.title)).toEqual(['Winter uniform']);
+    const zaraAlerts = await call('GET', '/me/notifications', 'otherParent');
+    expect(zaraAlerts.body.filter((x: any) => x.category === 'notice')).toHaveLength(1);
+  });
+
+  it('school calendar with holidays shown on the register', async () => {
+    const date = await today();
+    expect((await call('POST', '/calendar', 'teacher', { title: 'X', kind: 'event', startsOn: date })).status).toBe(403);
+    expect((await call('POST', '/calendar', 'admin', { title: 'Bad', kind: 'event', startsOn: date, endsOn: '2000-01-01' })).body.error).toBe('bad_range');
+    const e = await call('POST', '/calendar', 'admin', { title: 'Founders Day', kind: 'holiday', startsOn: date });
+    expect(e.status).toBe(201);
+    await call('POST', '/calendar', 'admin', { title: 'Mid-term exams', kind: 'exam', startsOn: '2999-03-01', endsOn: '2999-03-10' });
+
+    const cal = await call('GET', '/calendar', 'parent');
+    expect(cal.body.map((x: any) => x.title)).toEqual(['Founders Day', 'Mid-term exams']);
+    expect((await call('GET', `/classes/${ids.g9}/attendance`, 'teacher')).body.holiday).toBe('Founders Day');
+    expect((await call('GET', `/students/${ids.ahmed}/attendance`, 'parent')).body.holidays[0].title).toBe('Founders Day');
+    expect((await call('DELETE', `/calendar/${e.body.id}`, 'admin')).status).toBe(204);
+  });
+});
