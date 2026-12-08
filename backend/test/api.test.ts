@@ -280,6 +280,55 @@ describe('QR student cards: attendance', () => {
   });
 });
 
+describe('staff scanner app', () => {
+  it('roster lists active cards with name, class and allergies (staff only)', async () => {
+    const r = await call('GET', '/scanner/roster', 'gate');
+    expect(r.status).toBe(200);
+    const ahmed = r.body.cards.find((c: any) => c.card_id === ids.ahmedCard);
+    expect(ahmed.name).toBe('Ahmed Khan');
+    expect(r.body.cards.some((c: any) => c.card_id === ids.ahmedOldToken.split('.')[1])).toBe(false);
+    expect((await call('GET', '/scanner/roster', 'parent')).status).toBe(403);
+  });
+
+  it('offline scans upload once, keep their real time, and skip double scans', async () => {
+    const at = new Date(Date.now() - 3 * 3600_000).toISOString();
+    const scans = [
+      { cardToken: ids.ahmedToken, kind: 'bus_board', location: 'Bus 4', clientScanId: 'scan-off-001', occurredAt: at },
+      { cardToken: ids.ahmedToken, kind: 'bus_board', clientScanId: 'scan-off-002', occurredAt: new Date(Date.parse(at) + 30_000).toISOString() },
+      { cardToken: 'SC1.bad.token', kind: 'bus_board', clientScanId: 'scan-off-003', occurredAt: at },
+      { cardToken: ids.ahmedToken, kind: 'bus_alight', clientScanId: 'scan-off-004', occurredAt: new Date(Date.now() + 3600_000).toISOString() },
+    ];
+    const r = await call('POST', '/scan/sync', 'gate', { scans });
+    expect(r.status).toBe(200);
+    expect(r.body.results.map((x: any) => [x.ok, x.duplicate ?? x.error])).toEqual([
+      [true, false], [true, true], [false, 'card_invalid'], [false, 'future_timestamp'],
+    ]);
+    expect(r.body.results[0].studentName).toBe('Ahmed Khan');
+
+    // Uploading the same batch again (e.g. the reply was lost) changes nothing.
+    const again = await call('POST', '/scan/sync', 'gate', { scans: scans.slice(0, 1) });
+    expect(again.body.results[0].duplicate).toBe(true);
+
+    const hist = await call('GET', `/students/${ids.ahmed}/scans`, 'parent');
+    const bus = hist.body.filter((e: any) => e.kind === 'bus_board');
+    expect(bus).toHaveLength(1);
+    expect(new Date(bus[0].scanned_at).toISOString()).toBe(at);
+  });
+
+  it('an offline scan still counts if the card was blocked later', async () => {
+    const card = (await call('POST', `/students/${ids.sara}/cards`, 'admin', {})).body;
+    const at = new Date(Date.now() - 2 * 86_400_000).toISOString(); // not today, so later "today" checks are unaffected
+    await call('POST', `/cards/${card.id}/revoke`, 'admin', { reason: 'lost' });
+    const r = await call('POST', '/scan/sync', 'gate', { scans: [{ cardToken: card.token, kind: 'gate_in', clientScanId: 'scan-off-sara', occurredAt: at }] });
+    expect(r.body.results[0].ok).toBe(true);
+    expect((await call('POST', '/scan', 'gate', { cardToken: card.token, kind: 'gate_out' })).body.error).toBe('card_revoked');
+  });
+
+  it('canteen staff cannot record attendance', async () => {
+    expect((await call('POST', '/scan', 'canteen', { cardToken: ids.ahmedToken, kind: 'gate_in' })).status).toBe(403);
+  });
+});
+
 describe('wallet and canteen', () => {
   const item = async (name: string, category: string, rs: number, allergens: string[] = []) =>
     (await call('POST', '/pos/items', 'admin', { name, category, priceMinor: RS(rs), allergens })).body.id;

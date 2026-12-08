@@ -8,7 +8,7 @@ import { notFound } from '../lib/errors.js';
 
 export default async function cardRoutes(app: FastifyInstance) {
   const admin = { preHandler: app.requireRole('admin') };
-  const scanners = { preHandler: app.requireRole('admin', 'canteen', 'gate') };
+  const scanners = { preHandler: app.requireRole('admin', 'canteen', 'gate', 'teacher') };
 
   /** Issues a new card. Any existing active card for the student is revoked (lost / replaced). */
   app.post('/students/:id/cards', admin, async (req, reply) => {

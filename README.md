@@ -2,7 +2,7 @@
 
 A school management platform for parents, teachers, admins, the accounts office, the canteen and the gate.
 
-**Status:** backend (API + database), the admin web portal and the Flutter parent app are built. See [parent_app/README.md](parent_app/README.md) for the app.
+**Status:** backend (API + database), the admin web portal, the Flutter parent app and the Flutter staff scanner app (gate, bus, canteen; works offline) are built. See [parent_app/README.md](parent_app/README.md) and [staff_app/README.md](staff_app/README.md).
 
 | Dashboard | Family fee preview with sibling discount |
 |---|---|
@@ -47,7 +47,7 @@ cp .env.example .env        # then fill secrets with:
 npm run keys                # prints JWT_SECRET, PAYMENT_WEBHOOK_SECRET, CARD_SIGNING_KEY_B64
 npm run seed                # demo school, users (password: Password123!), Khan family with 3 children
 npm run dev                 # API on http://localhost:3000/api
-npm test                    # 70 tests (needs a test DB, see TEST_DATABASE_URL in test/api.test.ts)
+npm test                    # 74 tests (needs a test DB, see TEST_DATABASE_URL in test/api.test.ts)
 
 cd ../portal
 npm install
@@ -74,7 +74,7 @@ All routes are under `/api`.
 | Billing | `GET /billing/preview`, `POST /billing/generate`, `GET /invoices`, `GET /invoices/:id`, `GET /invoices/:id/qr.png`, `POST /invoices/:id/void` |
 | Payments | `POST /payments/webhook/:provider`, `POST /payments/manual` |
 | Cards | `POST /students/:id/cards`, `POST /cards/:id/revoke`, `GET /cards/:id/qr.png`, `GET /cards/public-key`, `GET /cards/revoked` |
-| Scans | `POST /scan`, `GET /students/:id/scans` |
+| Scans | `POST /scan`, `POST /scan/sync` (offline uploads), `GET /scanner/roster`, `GET /students/:id/scans` |
 | Wallet / POS | `GET /wallets/:id`, `PUT /wallets/:id/controls`, `POST /wallets/:id/topups`, `GET /pos/items`, `POST /pos/purchase`, `POST /pos/sync` |
 | Parent app | `GET /me/children`, `GET /me/invoices`, `POST /me/payments` (pay all), `GET /me/payments/:reference`, `GET /me/canteen-items`, `GET /me/notifications`, `POST /me/notifications/read`, `POST /me/devices`, `DELETE /me/devices/:token`, `POST /me/password` |
 | Demo only | `POST /dev/simulate-payment` (only when `ALLOW_DEMO_PAYMENTS=true`) |
@@ -101,7 +101,7 @@ docs/screenshots/              screenshots used in this README
 
 - Real gateway adapters (Raast merchant QR / 1Bill / JazzCash / Easypaisa accounts are needed from the school's bank)
 - Push worker delivering the `notifications` outbox via FCM, SMS or WhatsApp
-- Teacher, gate-scanner and canteen POS apps (Flutter)
+- Teacher app (homework, attendance by class, messages)
 - Push notifications through Firebase, and Urdu translation
 - Student photo upload; bulk import of students from Excel
 - Academics: timetable, homework, exams, report cards; transport GPS; HR and payroll

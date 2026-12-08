@@ -1,0 +1,51 @@
+# School Staff app (Flutter)
+
+The scanner app for the gate, the school bus and the canteen. It reads the QR code on the
+student ID card. One codebase for Android phones and tablets, iPhone/iPad and the web.
+
+| Gate | Gate, no internet | Canteen: allergy | Canteen: daily limit | Canteen: paid |
+|---|---|---|---|---|
+| ![](../docs/screenshots/staff-app/1-gate.png) | ![](../docs/screenshots/staff-app/2-gate-offline.png) | ![](../docs/screenshots/staff-app/3-till-allergy.png) | ![](../docs/screenshots/staff-app/4-till-limit.png) | ![](../docs/screenshots/staff-app/5-till-paid.png) |
+
+## What it does
+
+**Gate & bus** (gate staff, teachers, admin)
+- Arrived / Left / Boarded bus / Got off bus, with the scanner's place (e.g. "Main gate", "Bus 4")
+- Big green / amber / red result with the child's name and class, so staff can check the card belongs to the child
+- Repeat scans within 2 minutes are counted once; blocked (lost) cards and fake cards are refused
+- Parents get the alert straight away in the School Parent app
+
+**Canteen till** (canteen staff, admin)
+- Menu by category, cart, "Charge"; the child scans their card
+- The server checks the parent's rules on every sale: blocked items or categories, allergies, daily limit, balance, and the PIN above an amount (the child types it; retries never charge twice)
+
+**Works without internet**
+- Cards are checked on the device: each QR code carries an Ed25519 signature. The device holds only the school's public key, so it can check cards but can never make one
+- The device keeps the card list (names, classes, allergies), the blocked-card list and the menu
+- Offline scans and sales are saved and uploaded automatically when the connection returns (or press "Sync now"). They keep their real time, and uploading twice never doubles anything
+- Offline canteen sales are still refused for allergies and blocked cards, and are capped at Rs 500 each, because the balance can't be checked offline. Anything the server flags later is listed under "This device → Needs checking"
+- Staff cannot sign out while records are still waiting to upload
+
+**Reading cards:** the phone camera, a USB/Bluetooth handheld scanner (these type the code and press Enter, which is the fastest option at a busy gate), or typing the code.
+
+## Run
+
+```bash
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api       # Android emulator, backend on your PC
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000/api
+flutter test                                                            # 9 tests, no backend needed
+```
+
+Demo logins (password `Password123!`): `gate@demo.school`, `canteen@demo.school`, `admin@demo.school` (both modes).
+
+For the web build: `flutter build web --no-web-resources-cdn ...` and start the backend with `CORS_ORIGINS=http://localhost:<port>`.
+
+## Release
+
+```bash
+flutter build apk --release --dart-define=API_BASE_URL=https://your-school-domain/api   # install directly on school devices
+flutter build ipa           --dart-define=API_BASE_URL=https://your-school-domain/api   # on a Mac
+```
+
+Camera permission is already declared for Android and iOS.

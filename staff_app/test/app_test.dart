@@ -1,0 +1,244 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:staff_app/api/api_client.dart';
+import 'package:staff_app/app.dart';
+import 'package:staff_app/core/session.dart';
+import 'package:staff_app/core/station.dart';
+import 'package:staff_app/core/storage.dart';
+
+import 'fake_server.dart';
+
+class Harness {
+  Harness(this.server, this.station);
+  final FakeServer server;
+  final StaffStation station;
+}
+
+Future<Harness> startApp(WidgetTester tester, {String role = 'gate'}) async {
+  tester.view.physicalSize = const Size(1170, 2532);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  final server = FakeServer()..role = role;
+  final api = ApiClient(httpClient: server.client, baseUrl: 'http://test/api');
+  final station = StaffStation(api: api, store: MemoryStore());
+  await tester.pumpWidget(StaffApp(session: Session(api: api, store: MemoryStore()), station: station, autoTimers: false));
+  await tester.pumpAndSettle();
+  return Harness(server, station);
+}
+
+/// Crypto runs on real futures, so give it real time.
+Future<void> settle(WidgetTester tester) async {
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+  await tester.pumpAndSettle();
+}
+
+Future<void> signIn(WidgetTester tester, [String password = 'Password123!']) async {
+  await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'staff@demo.school');
+  await tester.enterText(find.widgetWithText(TextFormField, 'Password'), password);
+  await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+  await settle(tester);
+}
+
+Future<void> scanCard(WidgetTester tester, String token) async {
+  await tester.enterText(find.widgetWithText(TextField, 'Card code'), token);
+  await tester.testTextInput.receiveAction(TextInputAction.go);
+  await settle(tester);
+  await settle(tester);
+}
+
+void main() {
+  setUpAll(Cards.make);
+
+  testWidgets('parents are turned away; a gate guard sees only attendance', (tester) async {
+    final h = await startApp(tester, role: 'parent');
+    await signIn(tester);
+    expect(find.textContaining('Parents should use the School Parent app'), findsOneWidget);
+
+    h.server.role = 'gate';
+    await signIn(tester);
+    expect(find.text('Hello, Rashid Ali'), findsOneWidget);
+    expect(find.text('Gate & bus attendance'), findsOneWidget);
+    expect(find.text('Canteen till'), findsNothing);
+    expect(find.textContaining('2 student cards on this device'), findsOneWidget);
+  });
+
+  testWidgets('gate scans online: name and class, repeats, blocked and fake cards', (tester) async {
+    final h = await startApp(tester);
+    await signIn(tester);
+    await tester.tap(find.text('Gate & bus attendance'));
+    await tester.pumpAndSettle();
+
+    await scanCard(tester, Cards.ahmed);
+    expect(find.text('Ahmed Khan'), findsOneWidget);
+    expect(find.text('Grade 9'), findsOneWidget);
+    expect(find.text('OK'), findsOneWidget);
+    expect(h.server.calls('POST', '/scan').single.body, contains('"location":"Main gate"'));
+
+    await scanCard(tester, Cards.ahmed);
+    expect(find.text('ALREADY SCANNED'), findsOneWidget);
+
+    await scanCard(tester, Cards.lost);
+    expect(find.text('This card has been blocked'), findsOneWidget);
+
+    await scanCard(tester, 'hello');
+    expect(find.text('Not a school card'), findsWidgets);
+    expect(find.textContaining('This session: 1 recorded · 1 repeats · 2 refused'), findsOneWidget);
+  });
+
+  testWidgets('gate works offline with the downloaded list, then uploads', (tester) async {
+    final h = await startApp(tester);
+    await signIn(tester);
+    await tester.tap(find.text('Gate & bus attendance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Boarded bus'));
+    await tester.pumpAndSettle();
+
+    h.server.offline = true;
+    await scanCard(tester, Cards.bilal);
+    expect(find.text('SAVED OFFLINE'), findsOneWidget);
+    expect(find.text('Bilal Khan'), findsOneWidget);
+    expect(find.textContaining('Offline · 1 saved on this device'), findsOneWidget);
+
+    await scanCard(tester, Cards.bilal);
+    expect(find.text('ALREADY SCANNED'), findsOneWidget);
+    await scanCard(tester, Cards.lost);
+    expect(find.text('This card has been blocked'), findsOneWidget);
+    await scanCard(tester, Cards.forged);
+    expect(find.text('Not a genuine school card'), findsOneWidget);
+    await scanCard(tester, Cards.fresh);
+    expect(find.text('New card (name after sync)'), findsOneWidget);
+    expect(h.station.pendingScans, hasLength(2));
+
+    h.server.offline = false;
+    await tester.tap(find.text('Sync now'));
+    await settle(tester);
+    expect(h.server.syncedScans.map((s) => s['kind']), ['bus_board', 'bus_board']);
+    expect(h.server.syncedScans.first['occurredAt'], isNotNull);
+    expect(h.station.pendingCount, 0);
+    expect(h.station.problems.single.error, 'Card not recognised');
+    expect(find.textContaining('Online · everything uploaded'), findsOneWidget);
+  });
+
+  testWidgets('canteen sale with PIN, then allergy and balance refusals', (tester) async {
+    final h = await startApp(tester, role: 'canteen');
+    await signIn(tester);
+    expect(find.text('Gate & bus attendance'), findsNothing);
+    await tester.tap(find.text('Canteen till'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sandwich'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Charge Rs 150'));
+    await tester.pumpAndSettle();
+    await scanCard(tester, Cards.bilal);
+    expect(find.text('Student PIN'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'PIN'), '1111');
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    expect(find.text('Wrong PIN, try again'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'PIN'), '4321');
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    expect(find.text('Bilal Khan'), findsOneWidget);
+    expect(find.text('Paid Rs 150 · balance Rs 50'), findsOneWidget);
+    final ids = h.server.calls('POST', '/pos/purchase').map((r) => RegExp(r'"clientTxnId":"([^"]+)"').firstMatch(r.body)!.group(1)).toSet();
+    expect(ids, hasLength(1), reason: 'PIN retries reuse the same sale id, so nothing is charged twice');
+    await tester.tap(find.text('Next customer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tap items to add them'), findsOneWidget);
+
+    await tester.tap(find.text('Peanut cookie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Charge Rs 50'));
+    await tester.pumpAndSettle();
+    await scanCard(tester, Cards.bilal);
+    expect(find.text('Allergy: this child must not have Peanut cookie'), findsOneWidget);
+    await tester.tap(find.text('Back to order'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Remove one Peanut cookie'));
+    await tester.tap(find.text('Juice'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Charge Rs 80'));
+    await tester.pumpAndSettle();
+    await scanCard(tester, Cards.bilal);
+    expect(find.text('Not enough balance (balance Rs 50)'), findsOneWidget);
+  });
+
+  testWidgets('daily limit refusal says how much is left today', (tester) async {
+    await startApp(tester, role: 'canteen');
+    await signIn(tester);
+    await tester.tap(find.text('Canteen till'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Party tray'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Charge Rs 600'));
+    await tester.pumpAndSettle();
+    await scanCard(tester, Cards.ahmed);
+    expect(find.text('Daily spending limit reached (limit Rs 300, Rs 80 left today)'), findsOneWidget);
+  });
+
+  testWidgets('canteen offline: small sales saved, allergies and big sales refused', (tester) async {
+    final h = await startApp(tester, role: 'canteen');
+    await signIn(tester);
+    await tester.tap(find.text('Canteen till'));
+    await tester.pumpAndSettle();
+    h.server.offline = true;
+
+    await tester.tap(find.text('Peanut cookie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Charge Rs 50'));
+    await tester.pumpAndSettle();
+    await scanCard(tester, Cards.bilal);
+    expect(find.text('Allergy: Bilal Khan must not have Peanut cookie'), findsOneWidget);
+    await tester.tap(find.text('Back to order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Party tray'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Charge Rs 600'));
+    await tester.pumpAndSettle();
+    await scanCard(tester, Cards.ahmed);
+    expect(find.text('No internet: sales above Rs 500 need a connection'), findsOneWidget);
+    await tester.tap(find.text('Back to order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Juice'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Charge Rs 80'));
+    await tester.pumpAndSettle();
+    await scanCard(tester, Cards.ahmed);
+    expect(find.text('Rs 80 saved · balance is checked when back online'), findsOneWidget);
+    await tester.tap(find.text('Next customer'));
+    await tester.pumpAndSettle();
+
+    h.server.offline = false;
+    await h.station.sync();
+    await tester.pumpAndSettle();
+    expect(h.server.syncedSales.single['items'], [{'itemId': 'i-juice', 'qty': 1}]);
+    expect(h.station.problems.single.error, 'Recorded, but flagged: Not enough balance');
+  });
+
+  testWidgets('cannot sign out while records are waiting to upload', (tester) async {
+    final h = await startApp(tester);
+    await signIn(tester);
+    h.server.offline = true;
+    await h.station.scan(Cards.ahmed, 'gate_in');
+    await tester.tap(find.byTooltip('This device'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Upload the 1 saved records before signing out.'), findsOneWidget);
+
+    h.server.offline = false;
+    await tester.tap(find.text('Upload 1'));
+    await settle(tester);
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gate, bus and canteen scanner'), findsOneWidget);
+  });
+}
