@@ -45,6 +45,8 @@ class FakeServer {
   Map<String, dynamic>? savedRegister;
   Map<String, dynamic>? postedHomework;
   Map<String, dynamic>? postedNotice;
+  Map<String, dynamic>? savedMarks;
+  final Map<String, bool> topicDone = {'t1': true, 't2': false};
 
   List<http.Request> calls(String method, String path) => requests.where((r) => r.method == method && r.url.path == '/api$path').toList();
 
@@ -153,6 +155,57 @@ class FakeServer {
       case ('POST', '/classes/g9/homework'):
         postedHomework = body;
         return json({'id': 'h1'}, 201);
+      case ('GET', '/exams'):
+        return json([
+          {'id': 'e2', 'name': 'December test', 'starts_on': '2026-12-01', 'ends_on': '2026-12-05', 'published_at': null},
+          {'id': 'e1', 'name': 'First term', 'starts_on': '2026-10-01', 'ends_on': '2026-10-08', 'published_at': '2026-10-20T10:00:00Z'},
+        ]);
+      case ('GET', '/classes/g9/exams/e2'):
+        final entered = savedMarks == null ? 1 : (savedMarks!['marks'] as List).length;
+        return json({
+          'exam': {'id': 'e2', 'name': 'December test', 'startsOn': '2026-12-01', 'endsOn': '2026-12-05', 'published': false},
+          'className': 'Grade 9',
+          'isClassTeacher': true,
+          'papers': [
+            {'id': 'p1', 'subject': 'English', 'maxMarks': 25, 'passMarks': null, 'heldOn': null, 'entered': entered},
+          ],
+          'students': [
+            {'id': 's1', 'name': 'Ahmed Khan', 'obtained': 22, 'maxMarks': 25, 'percent': 88, 'grade': 'A1', 'position': 1, 'passed': true, 'complete': true, 'remark': null},
+            {'id': 's2', 'name': 'Bilal Shah', 'obtained': 0, 'maxMarks': 0, 'percent': null, 'grade': null, 'position': null, 'passed': null, 'complete': false, 'remark': null},
+            {'id': 's3', 'name': 'Zainab Noor', 'obtained': 0, 'maxMarks': 0, 'percent': null, 'grade': null, 'position': null, 'passed': null, 'complete': false, 'remark': null},
+          ],
+        });
+      case ('GET', '/papers/p1/marks'):
+        return json({
+          'paper': {'id': 'p1', 'subject': 'English', 'maxMarks': 25, 'examId': 'e2', 'published': false},
+          'students': [
+            {'id': 's1', 'name': 'Ahmed Khan', 'admission_no': 'A-1', 'photo_url': null, 'obtained': 22, 'absent': false, 'remark': null},
+            {'id': 's2', 'name': 'Bilal Shah', 'admission_no': 'A-2', 'photo_url': null, 'obtained': null, 'absent': false, 'remark': null},
+            {'id': 's3', 'name': 'Zainab Noor', 'admission_no': 'A-3', 'photo_url': null, 'obtained': null, 'absent': false, 'remark': null},
+          ],
+        });
+      case ('PUT', '/papers/p1/marks'):
+        savedMarks = body;
+        return json({'saved': (body['marks'] as List).length});
+      case ('GET', '/classes/g9/syllabus'):
+        return json({
+          'total': 2,
+          'done': topicDone.values.where((v) => v).length,
+          'percent': 50,
+          'subjects': [
+            {
+              'subject': 'Physics', 'total': 2, 'done': 1, 'percent': 50, 'next': 'Dynamics',
+              'topics': [
+                {'id': 't1', 'title': 'Kinematics', 'term': 'First term', 'doneOn': topicDone['t1']! ? '2026-11-20' : null},
+                {'id': 't2', 'title': 'Dynamics', 'term': 'Mid-term', 'doneOn': topicDone['t2']! ? '2026-12-08' : null},
+              ],
+            },
+          ],
+        });
+      case ('PATCH', final p) when p.startsWith('/syllabus/'):
+        final id = p.split('/').last;
+        topicDone[id] = body['done'] as bool;
+        return json({'id': id, 'doneOn': topicDone[id]! ? '2026-12-08' : null});
       case ('POST', '/notices'):
         postedNotice = body;
         return json({'id': 'n1'}, 201);

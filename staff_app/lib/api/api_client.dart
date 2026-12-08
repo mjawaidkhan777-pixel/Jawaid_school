@@ -61,6 +61,12 @@ class ApiClient {
         body: jsonEncode(body),
       ));
 
+  Future<dynamic> patch(String path, Object body) => _send(() => _http.patch(
+        _uri(path),
+        headers: {..._headers, 'content-type': 'application/json'},
+        body: jsonEncode(body),
+      ));
+
   Future<dynamic> delete(String path) => _send(() => _http.delete(_uri(path), headers: _headers));
 
   /// Authenticated image download (QR codes). Works on web, where image headers are not supported.

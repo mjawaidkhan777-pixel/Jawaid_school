@@ -5,6 +5,7 @@ import '../app.dart';
 import '../core/format.dart';
 import '../core/teaching.dart';
 import '../widgets/common.dart';
+import 'marks_screen.dart';
 
 const _statuses = ['present', 'late', 'absent', 'leave'];
 const _long = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'leave': 'Leave'};
@@ -12,7 +13,7 @@ const _colors = {'present': okGreen, 'late': warnAmber, 'absent': badRed, 'leave
 
 String _err(Object e) => e is ApiException ? e.message : 'Something went wrong. Please try again.';
 
-/// One class: the daily register and its homework.
+/// One class: the daily register, homework, exam marks and the syllabus.
 class ClassScreen extends StatelessWidget {
   const ClassScreen({super.key, required this.teaching, required this.cls});
   final Teaching teaching;
@@ -21,7 +22,7 @@ class ClassScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: Text(cls.name),
@@ -41,12 +42,16 @@ class ClassScreen extends StatelessWidget {
             unselectedLabelColor: Colors.white70,
             indicatorColor: Colors.white,
             indicatorWeight: 3,
-            tabs: [Tab(text: 'Register'), Tab(text: 'Homework')],
+            labelPadding: EdgeInsets.symmetric(horizontal: 4),
+            labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            tabs: [Tab(text: 'Register'), Tab(text: 'Homework'), Tab(text: 'Marks'), Tab(text: 'Syllabus')],
           ),
         ),
         body: TabBarView(children: [
           _RegisterTab(teaching: teaching, cls: cls),
           _HomeworkTab(teaching: teaching, cls: cls),
+          MarksTab(teaching: teaching, cls: cls),
+          SyllabusTab(teaching: teaching, cls: cls),
         ]),
       ),
     );

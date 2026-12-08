@@ -299,4 +299,60 @@ void main() {
     await settle(tester);
     expect(h.server.postedNotice, {'classId': 'g9', 'title': 'Museum trip', 'body': 'Friday, bring a packed lunch.'});
   });
+
+  testWidgets('teacher enters exam marks with checks', (tester) async {
+    final h = await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    await tester.tap(find.text('Grade 9'));
+    await settle(tester);
+    await tester.tap(find.text('Marks'));
+    await settle(tester);
+
+    // The exam still being marked is chosen; the published one is locked.
+    expect(find.text('December test'), findsOneWidget);
+    expect(find.text('1 of 3 marks entered.'), findsOneWidget);
+    expect(find.text('1 of 3 marked'), findsOneWidget);
+
+    await tester.tap(find.text('Enter marks'));
+    await settle(tester);
+    expect(find.text('English · Grade 9'), findsOneWidget);
+    expect(find.text('Save marks · 1 of 3 entered'), findsOneWidget);
+
+    await tester.enterText(find.bySemanticsLabel('Bilal Shah marks'), '30');
+    await tester.pump();
+    expect(find.text('More than 25'), findsOneWidget);
+    await tester.tap(find.textContaining('Save marks'));
+    await settle(tester);
+    expect(h.server.savedMarks, isNull); // refused until fixed
+
+    await tester.enterText(find.bySemanticsLabel('Bilal Shah marks'), '18.5');
+    await tester.tap(find.text('Absent').last); // Zainab missed the paper
+    await tester.pump();
+    expect(find.text('Save marks · 3 of 3 entered'), findsOneWidget);
+    await tester.tap(find.textContaining('Save marks'));
+    await settle(tester);
+    expect(h.server.savedMarks!['marks'], [
+      {'studentId': 's1', 'obtained': 22.0, 'absent': false},
+      {'studentId': 's2', 'obtained': 18.5, 'absent': false},
+      {'studentId': 's3', 'obtained': null, 'absent': true},
+    ]);
+    expect(find.text('English marks saved.'), findsOneWidget);
+    expect(find.text('All 3 marked'), findsOneWidget);
+  });
+
+  testWidgets('teacher ticks off syllabus topics', (tester) async {
+    final h = await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    await tester.tap(find.text('Grade 9'));
+    await settle(tester);
+    await tester.tap(find.text('Syllabus'));
+    await settle(tester);
+    expect(find.text('1 of 2 topics taught'), findsOneWidget);
+    await tester.tap(find.text('Physics'));
+    await settle(tester);
+    await tester.tap(find.text('Dynamics'));
+    await settle(tester);
+    expect(h.server.topicDone['t2'], isTrue);
+    expect(find.text('2 of 2 topics taught'), findsOneWidget);
+  });
 }
