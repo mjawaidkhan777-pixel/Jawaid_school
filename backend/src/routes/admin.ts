@@ -168,6 +168,104 @@ export default async function adminRoutes(app: FastifyInstance) {
     return rows[0] ?? null;
   });
 
+  app.get('/families', adminOrAccounts, async (req) => {
+    const { q } = z.object({ q: z.string().optional() }).parse(req.query);
+    const { rows } = await app.db.query(
+      `SELECT f.id, f.family_code, f.guardian_name, f.guardian_national_id, f.guardian_phone, f.sibling_discount_override,
+              COUNT(s.id) FILTER (WHERE s.status = 'active')::int AS active_children
+         FROM families f LEFT JOIN students s ON s.family_id = f.id
+        WHERE f.school_id = $1
+          AND ($2::text IS NULL OR f.family_code ILIKE '%' || $2 || '%' OR f.guardian_name ILIKE '%' || $2 || '%'
+               OR f.guardian_national_id ILIKE '%' || $2 || '%'
+               OR EXISTS (SELECT 1 FROM students x WHERE x.family_id = f.id
+                           AND (x.first_name || ' ' || x.last_name ILIKE '%' || $2 || '%' OR x.admission_no ILIKE '%' || $2 || '%')))
+        GROUP BY f.id ORDER BY f.family_code LIMIT 500`,
+      [req.user.schoolId, q?.trim() || null],
+    );
+    return rows;
+  });
+
+  app.get('/students', { preHandler: app.requireRole('admin', 'accountant', 'teacher') }, async (req) => {
+    const q = z.object({
+      q: z.string().optional(),
+      classId: z.uuid().optional(),
+      status: z.enum(['active', 'left', 'graduated']).optional(),
+    }).parse(req.query);
+    const { rows } = await app.db.query(
+      `SELECT s.id, s.admission_no, s.first_name, s.last_name, s.date_of_birth, s.status, s.allergies, s.photo_url,
+              c.id AS class_id, c.name AS class_name, f.id AS family_id, f.family_code,
+              (SELECT ic.id FROM id_cards ic WHERE ic.student_id = s.id AND ic.status = 'active') AS active_card_id,
+              w.balance_minor AS wallet_balance_minor
+         FROM students s
+         JOIN families f ON f.id = s.family_id
+         LEFT JOIN classes c ON c.id = s.class_id
+         LEFT JOIN wallets w ON w.student_id = s.id
+        WHERE s.school_id = $1
+          AND ($2::text IS NULL OR s.first_name || ' ' || s.last_name ILIKE '%' || $2 || '%' OR s.admission_no ILIKE '%' || $2 || '%')
+          AND ($3::uuid IS NULL OR s.class_id = $3)
+          AND ($4::student_status IS NULL OR s.status = $4)
+        ORDER BY c.level NULLS LAST, s.last_name, s.first_name LIMIT 1000`,
+      [req.user.schoolId, q.q?.trim() || null, q.classId ?? null, q.status ?? null],
+    );
+    return rows;
+  });
+
+  app.get('/students/:id', { preHandler: app.requireRole('admin', 'accountant', 'teacher') }, async (req) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const { rows } = await app.db.query(
+      `SELECT s.*, c.name AS class_name, f.family_code, sc.name AS school_name,
+              (SELECT ic.id FROM id_cards ic WHERE ic.student_id = s.id AND ic.status = 'active') AS active_card_id,
+              (SELECT ic.issued_at FROM id_cards ic WHERE ic.student_id = s.id AND ic.status = 'active') AS card_issued_at
+         FROM students s JOIN families f ON f.id = s.family_id JOIN schools sc ON sc.id = s.school_id
+         LEFT JOIN classes c ON c.id = s.class_id
+        WHERE s.id = $1 AND s.school_id = $2`,
+      [id, req.user.schoolId],
+    );
+    if (!rows[0]) throw notFound('Student');
+    return rows[0];
+  });
+
+  app.get('/fee-structures', adminOrAccounts, async (req) => {
+    const { rows } = await app.db.query(
+      `SELECT fs.id, fs.class_id, fs.fee_type_id, fs.amount_minor, fs.frequency
+         FROM fee_structures fs WHERE fs.school_id = $1`,
+      [req.user.schoolId],
+    );
+    return rows;
+  });
+
+  /** Headline numbers for the admin dashboard. */
+  app.get('/dashboard/summary', adminOrAccounts, async (req) => {
+    const school = await app.db.query<{ timezone: string; name: string; currency: string }>(
+      'SELECT name, timezone, currency FROM schools WHERE id = $1',
+      [req.user.schoolId],
+    );
+    const tz = school.rows[0].timezone;
+    const { rows } = await app.db.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM students WHERE school_id = $1 AND status = 'active') AS active_students,
+         (SELECT COUNT(*)::int FROM families WHERE school_id = $1) AS families,
+         (SELECT COALESCE(SUM(total_minor - paid_minor), 0) FROM invoices
+           WHERE school_id = $1 AND status IN ('unpaid', 'partial')) AS outstanding_minor,
+         (SELECT COUNT(*)::int FROM invoices
+           WHERE school_id = $1 AND status IN ('unpaid', 'partial') AND due_date < (now() AT TIME ZONE $2)::date) AS overdue_invoices,
+         (SELECT COALESCE(SUM(amount_minor), 0) FROM payments
+           WHERE school_id = $1 AND invoice_id IS NOT NULL
+             AND date_trunc('month', paid_at AT TIME ZONE $2) = date_trunc('month', now() AT TIME ZONE $2)) AS collected_this_month_minor,
+         (SELECT COALESCE(-SUM(amount_minor), 0) FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+           WHERE i.school_id = $1 AND l.kind = 'sibling_discount' AND i.status <> 'void'
+             AND i.period = date_trunc('month', now() AT TIME ZONE $2)::date) AS sibling_discount_this_month_minor,
+         (SELECT COUNT(DISTINCT student_id)::int FROM scan_events
+           WHERE school_id = $1 AND kind = 'gate_in' AND (scanned_at AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date) AS present_today,
+         (SELECT COALESCE(-SUM(amount_minor), 0) FROM wallet_transactions
+           WHERE school_id = $1 AND type = 'purchase' AND (occurred_at AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date) AS canteen_sales_today_minor,
+         (SELECT COUNT(*)::int FROM wallet_transactions WHERE school_id = $1 AND flagged IS NOT NULL
+           AND occurred_at > now() - interval '7 days') AS flagged_purchases_week`,
+      [req.user.schoolId, tz],
+    );
+    return { school: school.rows[0], ...rows[0] };
+  });
+
   app.get('/families/:id', adminOrAccounts, async (req) => {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
     const f = await app.db.query('SELECT * FROM families WHERE id = $1 AND school_id = $2', [id, req.user.schoolId]);
@@ -318,8 +416,9 @@ export default async function adminRoutes(app: FastifyInstance) {
   app.get('/audit-log', admin, async (req) => {
     const { entity } = z.object({ entity: z.string().optional() }).parse(req.query);
     const { rows } = await app.db.query(
-      `SELECT * FROM audit_log WHERE school_id = $1 AND ($2::text IS NULL OR entity = $2)
-        ORDER BY id DESC LIMIT 200`,
+      `SELECT a.*, u.full_name AS actor_name FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id
+        WHERE a.school_id = $1 AND ($2::text IS NULL OR a.entity = $2)
+        ORDER BY a.id DESC LIMIT 200`,
       [req.user.schoolId, entity ?? null],
     );
     return rows;

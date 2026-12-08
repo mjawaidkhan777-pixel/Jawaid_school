@@ -27,7 +27,7 @@ const ids: Record<string, string> = {};
 async function call(method: string, url: string, who?: string, body?: unknown, headers: Record<string, string> = {}) {
   const res = await app.inject({
     method: method as 'GET',
-    url,
+    url: `/api${url}`,
     headers: { ...(who ? { authorization: `Bearer ${tokens[who]}` } : {}), ...headers },
     ...(body !== undefined ? { payload: body as object } : {}),
   });
@@ -390,5 +390,47 @@ describe('wallet and canteen', () => {
     const w = await call('GET', `/wallets/${ids.bilal}`, 'parent');
     expect(w.body.balance_minor).toBe(RS(390));
     expect(w.body.transactions[0]).toMatchObject({ offline: true, flagged: 'revoked_card' });
+  });
+});
+
+describe('portal endpoints', () => {
+  it('login config pre-fills the only school', async () => {
+    const r = await call('GET', '/auth/config');
+    expect(r.body).toEqual({ schoolId, schoolName: 'Test School' });
+  });
+
+  it('family list searches by guardian, CNIC and child name', async () => {
+    const all = await call('GET', '/families', 'accounts');
+    expect(all.body.map((f: any) => [f.family_code, f.active_children])).toEqual([['FAM-001', 3], ['FAM-002', 1]]);
+    expect((await call('GET', '/families?q=Bilal', 'accounts')).body.map((f: any) => f.family_code)).toEqual(['FAM-001']);
+    expect((await call('GET', '/families?q=7654321', 'accounts')).body.map((f: any) => f.family_code)).toEqual(['FAM-002']);
+    expect((await call('GET', '/families', 'parent')).status).toBe(403);
+  });
+
+  it('student list and detail include card and wallet info', async () => {
+    const list = await call('GET', `/students?classId=${ids.g2}`, 'admin');
+    expect(list.body.map((s: any) => s.first_name).sort()).toEqual(['Bilal', 'Zara']);
+    const ahmed = await call('GET', `/students/${ids.ahmed}`, 'admin');
+    expect(ahmed.body).toMatchObject({ first_name: 'Ahmed', class_name: 'Grade 9', school_name: 'Test School', active_card_id: ids.ahmedCard });
+    expect((await call('GET', `/students/${ids.ahmed}`, 'parent')).status).toBe(403);
+  });
+
+  it('fee structures are listed for the fee grid', async () => {
+    const r = await call('GET', '/fee-structures', 'accounts');
+    expect(r.body).toHaveLength(4);
+  });
+
+  it('dashboard summary adds up', async () => {
+    const r = await call('GET', '/dashboard/summary', 'accounts');
+    expect(r.body).toMatchObject({ active_students: 4, families: 2, present_today: 1, overdue_invoices: 0 });
+    // Jan 2027 vouchers: 10,000 + 11,500 (paid) + 8,500 + Zara 10,000
+    expect(r.body.outstanding_minor).toBe(RS(28_500));
+    expect(r.body.canteen_sales_today_minor).toBe(RS(150 + 80 + 300 + 80)); // the retried purchase counts once
+    expect(r.body.flagged_purchases_week).toBe(1);
+  });
+
+  it('serves 404 JSON for unknown API routes', async () => {
+    const r = await call('GET', '/nope', 'admin');
+    expect(r.status).toBe(404);
   });
 });

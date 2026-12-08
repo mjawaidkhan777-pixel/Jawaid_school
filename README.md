@@ -2,7 +2,15 @@
 
 A school management platform for parents, teachers, admins, the accounts office, the canteen and the gate.
 
-**Status: phase 1, the backend (API + database).** The admin web portal and the Flutter parent app come next.
+**Status:** backend (API + database) and the admin web portal are built. The Flutter parent app comes next.
+
+| Dashboard | Family fee preview with sibling discount |
+|---|---|
+| ![Dashboard](docs/screenshots/1-dashboard.png) | ![Family](docs/screenshots/2-family-sibling-discount.png) |
+| **Sibling discount settings** | **Fee voucher with payment QR** |
+| ![Settings](docs/screenshots/3-sibling-discount-settings.png) | ![Voucher](docs/screenshots/4-fee-voucher.png) |
+
+![Student ID card](docs/screenshots/5-student-id-card.png)
 
 ## What's built
 
@@ -16,6 +24,18 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **Wallet / canteen** | Parent top-up (credited only after the gateway confirms), daily spending limit, PIN above an amount, blocked categories and items, automatic allergy blocking from the student profile, retry-safe purchases, offline POS sync (records and flags problems instead of losing sales), parent notified on every purchase. |
 | **Security** | Role-based access (admin, accountant, teacher, parent, canteen, gate), parents only see their own children, scrypt-hashed passwords and PINs, multi-tenant (`school_id` on every table), audit log. |
 
+## Admin portal
+
+React + Vite web app for admin and accounts staff (`portal/`):
+
+- **Dashboard:** students, attendance today, fees outstanding and collected, sibling discounts given, canteen sales
+- **Families:** search; new admissions start with a guardian CNIC check so siblings land in the same family; per-family discount override; live fee preview for any month
+- **Students & ID cards:** issue or replace cards (the old card stops working at once) and print them at standard ID-card size (CR80)
+- **Fee vouchers:** generate a month's vouchers, filter by status, record cash/cheque payments, printable voucher with payment QR
+- **Fee setup:** fee grid by class, which fee types get the sibling discount, classes
+- **Sibling discount:** the full rule editor with a live 4-child example and history
+- **Canteen items** and the **audit log**
+
 ## Run it
 
 Needs Node.js 22+ and PostgreSQL 14+.
@@ -26,20 +46,30 @@ npm install
 cp .env.example .env        # then fill secrets with:
 npm run keys                # prints JWT_SECRET, PAYMENT_WEBHOOK_SECRET, CARD_SIGNING_KEY_B64
 npm run seed                # demo school, users (password: Password123!), Khan family with 3 children
-npm run dev                 # API on http://localhost:3000
-npm test                    # 54 tests (needs a test DB, see TEST_DATABASE_URL in test/api.test.ts)
+npm run dev                 # API on http://localhost:3000/api
+npm test                    # 60 tests (needs a test DB, see TEST_DATABASE_URL in test/api.test.ts)
+
+cd ../portal
+npm install
+npm run dev                 # portal on http://localhost:5173 (forwards /api to :3000)
+npm run build               # production build in portal/dist, served by the backend at http://localhost:3000
 ```
+
+Sign in with `admin@demo.school` / `Password123!`.
 
 Money is stored in paisa (minor units): `1_000_000` = Rs 10,000.
 
 ## API overview
 
+All routes are under `/api`.
+
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/login`, `GET /auth/me` |
-| Setup (admin) | `POST /users`, `POST /classes`, `POST /fee-types`, `PATCH /fee-types/:id`, `PUT /fee-structures`, `POST /pos/items`, `GET /audit-log` |
-| Families | `POST /families`, `GET /families/lookup?nationalId=`, `GET /families/:id`, `PUT /families/:id/sibling-discount` |
-| Students | `POST /students`, `PATCH /students/:id`, `POST /scholarships` |
+| Auth | `POST /auth/login`, `GET /auth/me`, `GET /auth/config` |
+| Setup (admin) | `POST /users`, `POST /classes`, `POST /fee-types`, `PATCH /fee-types/:id`, `GET /fee-structures`, `PUT /fee-structures`, `POST /pos/items`, `GET /audit-log` |
+| Dashboard | `GET /dashboard/summary` |
+| Families | `GET /families`, `POST /families`, `GET /families/lookup?nationalId=`, `GET /families/:id`, `PUT /families/:id/sibling-discount` |
+| Students | `GET /students`, `GET /students/:id`, `POST /students`, `PATCH /students/:id`, `POST /scholarships` |
 | Discount policy | `GET /settings/sibling-discount`, `PUT /settings/sibling-discount` |
 | Billing | `GET /billing/preview`, `POST /billing/generate`, `GET /invoices`, `GET /invoices/:id`, `GET /invoices/:id/qr.png`, `POST /invoices/:id/void` |
 | Payments | `POST /payments/webhook/:provider`, `POST /payments/manual` |
@@ -59,11 +89,17 @@ backend/
   src/lib/cardToken.ts         QR card signing / verification
   src/routes/*                 HTTP API
   test/*                       unit + end-to-end tests
+portal/
+  src/pages/*                  one file per screen
+  src/lib/api.ts               API client
+  src/styles.css               all styling (incl. print layouts for vouchers and ID cards)
+docs/screenshots/              screenshots used in this README
 ```
 
 ## Not done yet (next phases)
 
 - Real gateway adapters (Raast merchant QR / 1Bill / JazzCash / Easypaisa accounts are needed from the school's bank)
 - Push worker delivering the `notifications` outbox via FCM, SMS or WhatsApp
-- Admin web portal (Next.js) and parent / teacher / scanner apps (Flutter)
+- Parent app, plus teacher, gate-scanner and canteen POS apps (Flutter)
+- Student photo upload; bulk import of students from Excel
 - Academics: timetable, homework, exams, report cards; transport GPS; HR and payroll

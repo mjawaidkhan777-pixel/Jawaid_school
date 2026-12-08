@@ -56,7 +56,7 @@ export default async function cardRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
     const c = await app.db.query('SELECT id, status FROM id_cards WHERE id = $1 AND school_id = $2', [id, req.user.schoolId]);
     if (!c.rows[0]) throw notFound('Card');
-    const png = await QRCode.toBuffer(signCardToken(id, app.config.cardKeys), { errorCorrectionLevel: 'Q', width: 400 });
+    const png = await QRCode.toBuffer(signCardToken(id, app.config.cardKeys), { errorCorrectionLevel: 'M', width: 400, margin: 1 });
     return reply.type('image/png').send(png);
   });
 

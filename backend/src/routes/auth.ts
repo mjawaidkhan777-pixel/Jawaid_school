@@ -26,6 +26,18 @@ export default async function authRoutes(app: FastifyInstance) {
     return { token, user: { id: u.id, name: u.full_name, role: u.role } };
   });
 
+  /**
+   * Which school the login page should use. Single-school installs (or DEFAULT_SCHOOL_ID set)
+   * get it pre-filled; multi-school installs return null and the login form asks for a school ID.
+   */
+  app.get('/auth/config', async () => {
+    const preset = process.env.DEFAULT_SCHOOL_ID;
+    const { rows } = preset
+      ? await app.db.query<{ id: string; name: string }>('SELECT id, name FROM schools WHERE id = $1', [preset])
+      : await app.db.query<{ id: string; name: string }>('SELECT id, name FROM schools ORDER BY created_at LIMIT 2');
+    return rows.length === 1 ? { schoolId: rows[0].id, schoolName: rows[0].name } : { schoolId: null, schoolName: null };
+  });
+
   app.get('/auth/me', { preHandler: app.requireRole() }, async (req) => {
     const { rows } = await app.db.query('SELECT id, email, full_name, role, phone FROM users WHERE id = $1', [req.user.sub]);
     return rows[0];

@@ -1,5 +1,8 @@
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import fastifyJwt from '@fastify/jwt';
+import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { ZodError } from 'zod';
 import type { AppConfig } from './config.js';
 import type { Db } from './db/pool.js';
@@ -44,7 +47,7 @@ declare module 'fastify' {
 
 export const STAFF: Role[] = ['admin', 'accountant', 'teacher'];
 
-export async function buildApp(config: AppConfig, db: Db, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
+export async function buildApp(config: AppConfig, db: Db, opts: { logger?: boolean; portalDir?: string } = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 1_000_000 });
   app.decorate('db', db);
   app.decorate('config', config);
@@ -112,13 +115,32 @@ export async function buildApp(config: AppConfig, db: Db, opts: { logger?: boole
     return { ok: true };
   });
 
-  await app.register(authRoutes);
-  await app.register(adminRoutes);
-  await app.register(billingRoutes);
-  await app.register(paymentRoutes);
-  await app.register(cardRoutes);
-  await app.register(walletRoutes);
-  await app.register(scanRoutes);
-  await app.register(parentRoutes);
+  // All API routes live under /api so the admin portal can be served from the same origin.
+  await app.register(
+    async (api) => {
+      await api.register(authRoutes);
+      await api.register(adminRoutes);
+      await api.register(billingRoutes);
+      await api.register(paymentRoutes);
+      await api.register(cardRoutes);
+      await api.register(walletRoutes);
+      await api.register(scanRoutes);
+      await api.register(parentRoutes);
+    },
+    { prefix: '/api' },
+  );
+
+  // Serve the built admin portal (single-page app) if it is present.
+  if (opts.portalDir && existsSync(path.join(opts.portalDir, 'index.html'))) {
+    await app.register(fastifyStatic, { root: opts.portalDir });
+    app.setNotFoundHandler((req, reply) => {
+      // Client-side routes (/families/123) get the app shell; missing files (/assets/x.js) get a real 404.
+      const pathname = req.url.split('?')[0];
+      if (req.method === 'GET' && !pathname.startsWith('/api/') && !path.extname(pathname)) {
+        return reply.sendFile('index.html');
+      }
+      return reply.status(404).send({ error: 'not_found', message: 'Route not found' });
+    });
+  }
   return app;
 }
