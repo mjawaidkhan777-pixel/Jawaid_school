@@ -176,6 +176,100 @@ const out = await withTx(db, async (tx) => {
   await event('Mid-term exams', 'exam', '40', '47', 'Date sheet will be shared on the notice board.');
   await event('Kashmir Solidarity Day', 'holiday', '59', null, null);
 
+  // ---------------------------------------------------------- results & syllabus
+  const subjectsOf: Record<string, [string, number][]> = {
+    [g9]: [['English', 100], ['Urdu', 100], ['Mathematics', 100], ['Physics', 75], ['Chemistry', 75], ['Biology', 75], ['Islamiyat', 50]],
+    [g6]: [['English', 100], ['Urdu', 100], ['Mathematics', 100], ['Science', 75], ['Social Studies', 75], ['Islamiyat', 50], ['Computer', 50]],
+    [g2]: [['English', 50], ['Urdu', 50], ['Mathematics', 50], ['General Knowledge', 50], ['Islamiyat', 25]],
+  };
+  // A steady, repeatable "random" number from text, so the demo looks the same every time.
+  const hash = (t: string) => [...t].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const level: Record<string, number> = { Ahmed: 88, Sara: 79, Bilal: 84, 'Fatima Noor': 91, 'Ali Raza': 72, 'Hamza Iqbal': 64, 'Usman Ghani': 41, 'Maryam Aslam': 88, 'Haris Butt': 58 };
+  const classStudents = async (classId: string) =>
+    (await tx.query<{ id: string; first_name: string; name: string }>(
+      `SELECT id, first_name, first_name || ' ' || last_name AS name FROM students WHERE class_id = $1 ORDER BY first_name`, [classId],
+    )).rows;
+  const exam = async (name: string, from: number, to: number, published: boolean) =>
+    (await tx.query<{ id: string }>(
+      `INSERT INTO exams (school_id, name, starts_on, ends_on, published_at, published_by)
+       VALUES ($1, $2, CURRENT_DATE + $3::int, CURRENT_DATE + $4::int, CASE WHEN $5 THEN now() - interval '40 days' END, CASE WHEN $5 THEN $6::uuid END)
+       RETURNING id`,
+      [school, name, from, to, published, admin],
+    )).rows[0].id;
+  const firstTerm = await exam('First term', -70, -63, true);
+  const monthly = await exam('December test', -6, -2, false);
+  const remarksFor: Record<string, string> = {
+    Ahmed: 'Ahmed is a keen and thoughtful student. His written English is excellent; more practice with physics numericals will help.',
+    Sara: 'Sara works steadily and takes part in every lesson. She should read more at home to build her Urdu vocabulary.',
+    Bilal: 'Bilal is cheerful, kind to his classmates and loves maths. Well done on a lovely first term!',
+  };
+  for (const [classId, subjects] of Object.entries(subjectsOf)) {
+    const kids = await classStudents(classId);
+    for (const [i, [subject, max]] of subjects.entries()) {
+      const paper = (await tx.query<{ id: string }>(
+        `INSERT INTO exam_papers (exam_id, class_id, subject, max_marks, held_on, created_by) VALUES ($1,$2,$3,$4, CURRENT_DATE - 70 + $5::int, $6) RETURNING id`,
+        [firstTerm, classId, subject, max, i, teacherOf.get(classId)],
+      )).rows[0].id;
+      for (const k of kids) {
+        const base = level[k.name] ?? level[k.first_name] ?? 60 + (hash(k.name) % 25);
+        const pct = Math.max(8, Math.min(99, base + (hash(k.name + subject) % 17) - 8));
+        const obtained = Math.round((pct / 100) * max * 2) / 2;
+        await tx.query(`INSERT INTO exam_marks (paper_id, student_id, obtained, entered_by) VALUES ($1,$2,$3,$4)`, [paper, k.id, obtained, teacherOf.get(classId)]);
+      }
+    }
+    for (const k of kids) {
+      const text = remarksFor[k.first_name] ?? 'A pleasant member of the class. Keep up the regular effort at home.';
+      await tx.query('INSERT INTO report_remarks (exam_id, student_id, remark, written_by) VALUES ($1,$2,$3,$4)', [firstTerm, k.id, text, teacherOf.get(classId)]);
+    }
+  }
+  // December test, Grade 9 only, still being marked: English done, maths half done.
+  {
+    const kids = await classStudents(g9);
+    for (const [subject, max, upto] of [['English', 25, kids.length], ['Mathematics', 25, 4], ['Physics', 25, 0]] as const) {
+      const paper = (await tx.query<{ id: string }>(
+        `INSERT INTO exam_papers (exam_id, class_id, subject, max_marks, held_on, created_by) VALUES ($1,$2,$3,$4, CURRENT_DATE - 5, $5) RETURNING id`,
+        [monthly, g9, subject, max, teacherOf.get(g9)],
+      )).rows[0].id;
+      for (const k of kids.slice(0, upto)) {
+        await tx.query(`INSERT INTO exam_marks (paper_id, student_id, obtained, entered_by) VALUES ($1,$2,$3,$4)`, [paper, k.id, 12 + (hash(k.name + subject) % 13), teacherOf.get(g9)]);
+      }
+    }
+  }
+
+  const syllabus: Record<string, Record<string, string[]>> = {
+    [g9]: {
+      English: ['The Saviour of Mankind', 'Patriotism', 'Daffodils (poem)', 'Sultan Ahmad Mosque', 'Hazrat Asma', 'Media and its impact', 'Essay writing: My hobby', 'Letter and application writing'],
+      Mathematics: ['Matrices and determinants', 'Real and complex numbers', 'Logarithms', 'Algebraic expressions', 'Factorisation', 'Algebraic manipulation', 'Linear equations and inequalities', 'Linear graphs'],
+      Physics: ['Physical quantities and measurement', 'Kinematics', 'Dynamics', 'Turning effect of forces', 'Gravitation', 'Work and energy', 'Properties of matter', 'Thermal properties of matter'],
+      Chemistry: ['Fundamentals of chemistry', 'Structure of atoms', 'Periodic table', 'Structure of molecules', 'Physical states of matter', 'Solutions'],
+      Biology: ['Introduction to biology', 'Solving a biological problem', 'Biodiversity', 'Cells and tissues', 'Cell cycle', 'Enzymes'],
+    },
+    [g6]: {
+      English: ['Reading: The Last Sermon', 'Nouns and pronouns', 'Reading: A Visit to the Zoo', 'Verbs and tenses', 'Story writing', 'Reading: Our Environment'],
+      Mathematics: ['Sets', 'Whole numbers', 'Factors and multiples', 'Integers', 'Simplification', 'Ratio and proportion', 'Financial arithmetic', 'Geometry'],
+      Science: ['Human organ systems', 'Cells, tissues and organs', 'Plants', 'Matter and its states', 'Mixtures', 'Light'],
+      Urdu: ['حمد', 'نعت', 'ہمارے پیارے نبی ﷺ', 'علامہ اقبال', 'خط نویسی', 'کہانی نویسی'],
+    },
+    [g2]: {
+      English: ['Alphabet revision', 'Naming words', 'Action words', 'My family (reading)', 'Describing words', 'Sentences'],
+      Mathematics: ['Numbers to 1000', 'Addition', 'Subtraction', 'Multiplication tables 2–5', 'Shapes', 'Time and money'],
+      'General Knowledge': ['My school', 'Our helpers', 'Seasons', 'Healthy food', 'Traffic rules'],
+    },
+  };
+  for (const [classId, bySubject] of Object.entries(syllabus)) {
+    for (const [subject, topics] of Object.entries(bySubject)) {
+      const doneCount = Math.round(topics.length * (0.45 + (hash(classId + subject) % 30) / 100));
+      for (const [i, title] of topics.entries()) {
+        const term = i < topics.length / 2 ? 'First term' : 'Mid-term';
+        await tx.query(
+          `INSERT INTO syllabus_topics (school_id, class_id, subject, title, term, position, done_on, created_by)
+           VALUES ($1,$2,$3,$4,$5,$6, CASE WHEN $7 THEN CURRENT_DATE - (($8::int) * 9) END, $9)`,
+          [school, classId, subject, title, term, i + 1, i < doneCount, doneCount - i, teacherOf.get(classId)],
+        );
+      }
+    }
+  }
+
   const item = (name: string, category: string, price: number, allergens: string[] = []) =>
     tx.query('INSERT INTO pos_items (school_id, name, category, price_minor, allergens) VALUES ($1,$2,$3,$4,$5)', [school, name, category, price, allergens]);
   await item('Chicken sandwich', 'meals', 15_000);

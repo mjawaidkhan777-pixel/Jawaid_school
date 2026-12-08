@@ -602,3 +602,129 @@ class EventRow extends StatelessWidget {
     );
   }
 }
+
+/// Colour for a grade: greens at the top, red for a fail.
+Color gradeColor(String? grade) => switch (grade) {
+  'A1' || 'A' => AppColors.success,
+  'B' || 'C' => AppColors.info,
+  'D' || 'E' => AppColors.warning,
+  'F' => AppColors.danger,
+  _ => AppColors.muted,
+};
+
+/// "2nd of 8"
+String positionLabel(int? position, int classSize) {
+  if (position == null) return '–';
+  final v = position % 100;
+  const s = ['th', 'st', 'nd', 'rd'];
+  final suffix = (v >= 11 && v <= 13)
+      ? 'th'
+      : (position % 10 < 4 ? s[position % 10] : 'th');
+  return '$position$suffix of $classSize';
+}
+
+String marksText(double n) =>
+    n == n.roundToDouble() ? n.toInt().toString() : n.toStringAsFixed(1);
+
+/// A round grade badge, e.g. "A1".
+class GradeBadge extends StatelessWidget {
+  const GradeBadge(
+    this.grade, {
+    super.key,
+    this.size = 44,
+    this.onDark = false,
+  });
+  final String? grade;
+  final double size;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = gradeColor(grade);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: onDark ? Colors.white : tint(c, 0.12),
+        border: Border.all(
+          color: onDark ? Colors.white : tint(c, 0.35),
+          width: 1.5,
+        ),
+      ),
+      child: FittedBox(
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Text(
+            grade ?? '–',
+            style: TextStyle(
+              fontSize: size * 0.4,
+              fontWeight: FontWeight.w800,
+              color: c,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A slim progress bar with an optional marker (e.g. the class average).
+class ScoreBar extends StatelessWidget {
+  const ScoreBar({
+    super.key,
+    required this.percent,
+    required this.color,
+    this.marker,
+    this.height = 8,
+  });
+  final double percent;
+  final Color color;
+  final double? marker;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final w = box.maxWidth;
+      return SizedBox(
+        height: height + 6,
+        child: Stack(
+          alignment: Alignment.centerLeft,
+          children: [
+            Container(
+              height: height,
+              decoration: BoxDecoration(
+                color: tint(color, 0.13),
+                borderRadius: BorderRadius.circular(height),
+              ),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeOutCubic,
+              height: height,
+              width: w * (percent.clamp(0, 100) / 100),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [shade(color, -0.12), color]),
+                borderRadius: BorderRadius.circular(height),
+              ),
+            ),
+            if (marker != null)
+              Positioned(
+                left: (w * (marker!.clamp(0, 100) / 100) - 1.5).clamp(0, w - 3),
+                child: Container(
+                  width: 3,
+                  height: height + 6,
+                  decoration: BoxDecoration(
+                    color: AppColors.ink2,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}

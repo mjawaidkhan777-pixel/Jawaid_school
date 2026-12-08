@@ -11,6 +11,8 @@ import 'flows.dart';
 import 'academics_ui.dart';
 import 'attendance_screen.dart';
 import 'homework_screen.dart';
+import 'results_screen.dart';
+import 'syllabus_screen.dart';
 import 'wallet_controls_screen.dart';
 
 class _ChildData {
@@ -21,6 +23,8 @@ class _ChildData {
     this.scans,
     this.attendance,
     this.homework,
+    this.results,
+    this.syllabus,
   );
   final Child child;
   final List<Child> all;
@@ -28,6 +32,8 @@ class _ChildData {
   final List<ScanEvent> scans;
   final AttendanceMonth attendance;
   final List<Homework> homework;
+  final List<ReportCardSummary> results;
+  final Syllabus syllabus;
 }
 
 /// Everything about one child: today, canteen wallet, attendance, ID card.
@@ -56,6 +62,8 @@ class ChildScreen extends StatelessWidget {
               repo.scans(childId),
               repo.attendance(childId),
               repo.homework(),
+              repo.reportCards(childId),
+              repo.syllabus(childId),
             ]);
             final all = results[0] as List<Child>;
             final child = all.firstWhere((c) => c.id == childId);
@@ -72,6 +80,8 @@ class ChildScreen extends StatelessWidget {
                         daysFromToday(h.dueOn) >= 0,
                   )
                   .toList(),
+              results[5] as List<ReportCardSummary>,
+              results[6] as Syllabus,
             );
           },
           builder: (context, d, reload) => ListView(
@@ -97,6 +107,13 @@ class ChildScreen extends StatelessWidget {
                           builder: (_) => AttendanceScreen(childId: childId),
                         ),
                       ),
+                    ),
+                    const SectionHeader('Learning'),
+                    _LearningCard(
+                      child: d.child,
+                      results: d.results,
+                      syllabus: d.syllabus,
+                      color: color,
                     ),
                     SectionHeader(
                       'Homework due',
@@ -776,6 +793,94 @@ class _AttendanceCard extends StatelessWidget {
             ),
           ),
           const Icon(Icons.chevron_right_rounded, color: AppColors.faint),
+        ],
+      ),
+    );
+  }
+}
+
+/// Latest result and syllabus progress, each opening its full page.
+class _LearningCard extends StatelessWidget {
+  const _LearningCard({
+    required this.child,
+    required this.results,
+    required this.syllabus,
+    required this.color,
+  });
+  final Child child;
+  final List<ReportCardSummary> results;
+  final Syllabus syllabus;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final latest = results.isEmpty ? null : results.first;
+    void push(Widget w) =>
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
+    return Surface(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        children: [
+          ListTile(
+            onTap: () => latest == null
+                ? push(ResultsScreen(childId: child.id))
+                : push(
+                    ReportCardScreen(
+                      child: child,
+                      examId: latest.examId,
+                      color: color,
+                    ),
+                  ),
+            contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+            leading: latest == null
+                ? const IconBadge(
+                    Icons.workspace_premium_rounded,
+                    color: Color(0xFFE11D48),
+                  )
+                : GradeBadge(latest.grade),
+            title: Text(
+              latest == null ? 'Results' : '${latest.name} results',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              latest == null
+                  ? 'No report cards yet'
+                  : [
+                      if (latest.percent != null)
+                        '${latest.percent!.toStringAsFixed(1)}%',
+                      if (latest.position != null)
+                        positionLabel(latest.position, latest.classSize),
+                    ].join(' · '),
+            ),
+            trailing: const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.faint,
+            ),
+          ),
+          const Divider(indent: 72, endIndent: 16),
+          ListTile(
+            onTap: () => push(SyllabusScreen(childId: child.id)),
+            contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+            leading: PercentRing(
+              percent: syllabus.total == 0 ? null : syllabus.percent.toDouble(),
+              color: color,
+              size: 44,
+              stroke: 5,
+            ),
+            title: const Text(
+              'Syllabus',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              syllabus.total == 0
+                  ? 'Not added yet'
+                  : '${syllabus.done} of ${syllabus.total} topics covered',
+            ),
+            trailing: const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.faint,
+            ),
+          ),
         ],
       ),
     );

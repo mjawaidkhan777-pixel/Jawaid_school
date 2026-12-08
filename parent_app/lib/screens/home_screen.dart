@@ -15,6 +15,8 @@ import 'attendance_screen.dart';
 import 'calendar_screen.dart';
 import 'homework_screen.dart';
 import 'notice_board_screen.dart';
+import 'results_screen.dart';
+import 'syllabus_screen.dart';
 
 class _HomeData {
   _HomeData(
@@ -157,41 +159,69 @@ class HomeScreen extends StatelessWidget {
                             horizontal: 8,
                             vertical: 14,
                           ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Column(
                             children: [
-                              Expanded(
-                                child: QuickAction(
-                                  icon: Icons.menu_book_rounded,
-                                  label: 'Homework',
-                                  color: const Color(0xFF8B5CF6),
-                                  onTap: () => open(const HomeworkScreen()),
-                                ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: QuickAction(
+                                      icon: Icons.workspace_premium_rounded,
+                                      label: 'Results',
+                                      color: const Color(0xFFE11D48),
+                                      onTap: () => open(const ResultsScreen()),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: QuickAction(
+                                      icon: Icons.menu_book_rounded,
+                                      label: 'Homework',
+                                      color: const Color(0xFF8B5CF6),
+                                      onTap: () => open(const HomeworkScreen()),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: QuickAction(
+                                      icon: Icons.event_available_rounded,
+                                      label: 'Attendance',
+                                      color: const Color(0xFF6366F1),
+                                      onTap: () =>
+                                          open(const AttendanceScreen()),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Expanded(
-                                child: QuickAction(
-                                  icon: Icons.event_available_rounded,
-                                  label: 'Attendance',
-                                  color: const Color(0xFF6366F1),
-                                  onTap: () => open(const AttendanceScreen()),
-                                ),
-                              ),
-                              Expanded(
-                                child: QuickAction(
-                                  icon: Icons.calendar_month_rounded,
-                                  label: 'Calendar',
-                                  color: const Color(0xFF0EA5E9),
-                                  onTap: () =>
-                                      open(const SchoolCalendarScreen()),
-                                ),
-                              ),
-                              Expanded(
-                                child: QuickAction(
-                                  icon: Icons.campaign_rounded,
-                                  label: 'Notices',
-                                  color: const Color(0xFFF59E0B),
-                                  onTap: () => open(const NoticeBoardScreen()),
-                                ),
+                              const SizedBox(height: 14),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: QuickAction(
+                                      icon: Icons.auto_stories_rounded,
+                                      label: 'Syllabus',
+                                      color: const Color(0xFF10B981),
+                                      onTap: () => open(const SyllabusScreen()),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: QuickAction(
+                                      icon: Icons.calendar_month_rounded,
+                                      label: 'Calendar',
+                                      color: const Color(0xFF0EA5E9),
+                                      onTap: () =>
+                                          open(const SchoolCalendarScreen()),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: QuickAction(
+                                      icon: Icons.campaign_rounded,
+                                      label: 'Notices',
+                                      color: const Color(0xFFF59E0B),
+                                      onTap: () =>
+                                          open(const NoticeBoardScreen()),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),

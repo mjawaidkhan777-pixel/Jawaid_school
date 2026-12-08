@@ -726,3 +726,113 @@ describe('academics: classes, register, homework, notices, calendar', () => {
     expect((await call('DELETE', `/calendar/${e.body.id}`, 'admin')).status).toBe(204);
   });
 });
+
+describe('results: exams, marks, report cards, syllabus', () => {
+  it('admin creates an exam; teachers add papers only for their classes', async () => {
+    const o = await call('POST', '/students', 'admin', {
+      familyId: ids.otherFamily, classId: ids.g9, admissionNo: 'B-2', firstName: 'Omar', lastName: 'Ali', dateOfBirth: '2012-05-05',
+    });
+    ids.omar = o.body.id;
+
+    expect((await call('POST', '/exams', 'teacher', { name: 'X', startsOn: '2026-10-01', endsOn: '2026-10-08' })).status).toBe(403);
+    expect((await call('POST', '/exams', 'admin', { name: 'Bad', startsOn: '2026-10-08', endsOn: '2026-10-01' })).body.error).toBe('bad_range');
+    const e = await call('POST', '/exams', 'admin', { name: 'First term', startsOn: '2026-10-01', endsOn: '2026-10-08' });
+    expect(e.status).toBe(201);
+    ids.exam = e.body.id;
+
+    const paper = (subject: string, maxMarks: number, extra = {}) =>
+      call('POST', `/classes/${ids.g9}/exams/${ids.exam}/papers`, 'teacher', { subject, maxMarks, ...extra });
+    const eng = await paper('English', 100);
+    expect(eng.status).toBe(201);
+    ids.eng = eng.body.id;
+    ids.math = (await paper('Mathematics', 75, { passMarks: 30 })).body.id;
+    expect((await paper('english', 50)).body.error).toBe('duplicate_subject');
+    expect((await paper('Urdu', 50, { passMarks: 60 })).body.error).toBe('bad_pass_marks');
+    expect((await call('POST', `/classes/${ids.g6}/exams/${ids.exam}/papers`, 'teacher', { subject: 'English', maxMarks: 100 })).status).toBe(403);
+  });
+
+  it('enters marks with checks', async () => {
+    const sheet = await call('GET', `/papers/${ids.eng}/marks`, 'teacher');
+    expect(sheet.body.paper).toMatchObject({ subject: 'English', maxMarks: 100 });
+    expect(sheet.body.students.map((s: any) => s.name)).toEqual(['Ahmed Khan', 'Omar Ali']);
+
+    expect((await call('PUT', `/papers/${ids.eng}/marks`, 'teacher', { marks: [{ studentId: ids.ahmed, obtained: 101 }] })).body.error).toBe('over_max');
+    expect((await call('PUT', `/papers/${ids.eng}/marks`, 'teacher', { marks: [{ studentId: ids.zara, obtained: 50 }] })).body.error).toBe('not_in_class');
+
+    expect((await call('PUT', `/papers/${ids.eng}/marks`, 'teacher', {
+      marks: [{ studentId: ids.ahmed, obtained: 86.5, remark: 'Lovely essay' }, { studentId: ids.omar, obtained: 70 }],
+    })).body.saved).toBe(2);
+    await call('PUT', `/papers/${ids.math}/marks`, 'teacher', { marks: [{ studentId: ids.ahmed, obtained: 66 }, { studentId: ids.omar, obtained: null, absent: true }] });
+    // Clearing a mark (no marks, not absent) removes it; then put it back.
+    await call('PUT', `/papers/${ids.math}/marks`, 'teacher', { marks: [{ studentId: ids.ahmed, obtained: null }] });
+    expect((await call('GET', `/papers/${ids.math}/marks`, 'teacher')).body.students[0].obtained).toBeNull();
+    await call('PUT', `/papers/${ids.math}/marks`, 'teacher', { marks: [{ studentId: ids.ahmed, obtained: 66 }] });
+
+    const cls = await call('GET', `/classes/${ids.g9}/exams/${ids.exam}`, 'teacher');
+    expect(cls.body.papers.map((p: any) => [p.subject, p.entered])).toEqual([['English', 2], ['Mathematics', 2]]);
+    expect(cls.body.students[0]).toMatchObject({ name: 'Ahmed Khan', obtained: 152.5, maxMarks: 175, percent: 87.1, grade: 'A1', position: 1 });
+    expect(cls.body.students[1]).toMatchObject({ name: 'Omar Ali', position: 2, passed: false });
+
+    expect((await call('PUT', `/exams/${ids.exam}/remarks/${ids.ahmed}`, 'teacher', { remark: 'A hard-working and polite student.' })).status).toBe(200);
+  });
+
+  it('parents see report cards only after publishing; marks are then locked', async () => {
+    expect((await call('GET', `/students/${ids.ahmed}/report-cards`, 'parent')).body).toEqual([]);
+    expect((await call('GET', `/students/${ids.ahmed}/report-cards/${ids.exam}`, 'parent')).status).toBe(404);
+    // Staff can preview.
+    expect((await call('GET', `/students/${ids.ahmed}/report-cards`, 'admin')).body[0]).toMatchObject({ name: 'First term', published: false });
+
+    const progress = await call('GET', `/exams/${ids.exam}/progress`, 'admin');
+    expect(progress.body.classes.find((c: any) => c.name === 'Grade 9')).toMatchObject({ papers: 2, marks_entered: 4, marks_expected: 4, complete: true, remarks: 1 });
+
+    const pub = await call('POST', `/exams/${ids.exam}/publish`, 'admin');
+    expect(pub.status).toBe(200);
+    expect(pub.body.parentsNotified).toBeGreaterThanOrEqual(2); // Ahmed's and Omar's families
+    expect((await call('POST', `/exams/${ids.exam}/publish`, 'admin')).body.error).toBe('already_published');
+    const alerts = await call('GET', '/me/notifications', 'parent');
+    expect(alerts.body[0]).toMatchObject({ category: 'results', title: 'First term results for Ahmed' });
+
+    expect((await call('PUT', `/papers/${ids.eng}/marks`, 'teacher', { marks: [{ studentId: ids.ahmed, obtained: 99 }] })).body.error).toBe('exam_published');
+
+    const list = await call('GET', `/students/${ids.ahmed}/report-cards`, 'parent');
+    expect(list.body).toEqual([expect.objectContaining({ name: 'First term', percent: 87.1, grade: 'A1', position: 1, classSize: 2 })]);
+    // Omar missed maths, so his result is complete (absent = 0) and he ranks second.
+    const card = await call('GET', `/students/${ids.ahmed}/report-cards/${ids.exam}`, 'parent');
+    expect(card.body).toMatchObject({
+      student: { name: 'Ahmed Khan', className: 'Grade 9' },
+      total: { obtained: 152.5, maxMarks: 175, grade: 'A1', passed: true },
+      positionText: '1st',
+      classTeacher: 'Ayesha Malik',
+      remark: { text: 'A hard-working and polite student.', by: 'Ayesha Malik' },
+    });
+    expect(card.body.subjects[0]).toMatchObject({ subject: 'English', obtained: 86.5, grade: 'A1', remark: 'Lovely essay', highest: 86.5, classAverage: 78.3 });
+    expect(card.body.gradingScale[0]).toMatchObject({ grade: 'A1', min: 80 });
+    expect((await call('GET', `/students/${ids.ahmed}/report-cards/${ids.exam}`, 'otherParent')).status).toBe(404);
+
+    // To correct a mark the office unpublishes first.
+    expect((await call('POST', `/exams/${ids.exam}/unpublish`, 'admin')).status).toBe(200);
+    expect((await call('PUT', `/papers/${ids.eng}/marks`, 'teacher', { marks: [{ studentId: ids.ahmed, obtained: 88 }] })).status).toBe(200);
+    expect((await call('POST', `/exams/${ids.exam}/publish`, 'admin')).status).toBe(200);
+  });
+
+  it('syllabus: teachers tick topics off and parents see progress', async () => {
+    const add = (subject: string, title: string) => call('POST', `/classes/${ids.g9}/syllabus`, 'teacher', { subject, title, term: 'Mid-term' });
+    const t1 = (await add('Physics', 'Measurements')).body.id;
+    await add('Physics', 'Kinematics');
+    await add('Physics', 'Dynamics');
+    await add('Chemistry', 'Atoms');
+    expect((await call('POST', `/classes/${ids.g6}/syllabus`, 'teacher', { subject: 'X', title: 'Y' })).status).toBe(403);
+
+    const done = await call('PATCH', `/syllabus/${t1}`, 'teacher', { done: true });
+    expect(done.body.doneOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const s = await call('GET', `/students/${ids.ahmed}/syllabus`, 'parent');
+    expect(s.body).toMatchObject({ total: 4, done: 1, percent: 25 });
+    expect(s.body.subjects.map((x: any) => [x.subject, x.done, x.total, x.percent, x.next])).toEqual([
+      ['Chemistry', 0, 1, 0, 'Atoms'],
+      ['Physics', 1, 3, 33, 'Kinematics'],
+    ]);
+    expect((await call('GET', `/students/${ids.ahmed}/syllabus`, 'otherParent')).status).toBe(404);
+    expect((await call('PATCH', `/syllabus/${t1}`, 'teacher', { done: false })).body.doneOn).toBeNull();
+  });
+});

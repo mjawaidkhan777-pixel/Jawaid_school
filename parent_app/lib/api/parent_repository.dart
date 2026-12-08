@@ -133,4 +133,19 @@ class ParentRepository {
       (await api.get('/calendar') as List)
           .map((e) => SchoolEvent.fromJson(e as Map<String, dynamic>))
           .toList();
+
+  Future<List<ReportCardSummary>> reportCards(String studentId) async =>
+      (await api.get('/students/$studentId/report-cards') as List)
+          .map((e) => ReportCardSummary.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  Future<ReportCard> reportCard(String studentId, String examId) async =>
+      ReportCard.fromJson(
+        await api.get('/students/$studentId/report-cards/$examId')
+            as Map<String, dynamic>,
+      );
+
+  Future<Syllabus> syllabus(String studentId) async => Syllabus.fromJson(
+    await api.get('/students/$studentId/syllabus') as Map<String, dynamic>,
+  );
 }

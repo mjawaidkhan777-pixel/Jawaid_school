@@ -581,3 +581,260 @@ class SchoolEvent {
     details: j['details'] as String?,
   );
 }
+
+double? _num(Object? v) => v == null ? null : (v as num).toDouble();
+
+/// One line in a child's list of report cards.
+class ReportCardSummary {
+  ReportCardSummary({
+    required this.examId,
+    required this.name,
+    required this.startsOn,
+    required this.endsOn,
+    required this.published,
+    required this.percent,
+    required this.grade,
+    required this.gradeLabel,
+    required this.passed,
+    required this.position,
+    required this.classSize,
+  });
+  final String examId;
+  final String name;
+  final String startsOn;
+  final String endsOn;
+  final bool published;
+  final double? percent;
+  final String? grade;
+  final String? gradeLabel;
+  final bool? passed;
+  final int? position;
+  final int classSize;
+
+  factory ReportCardSummary.fromJson(Map<String, dynamic> j) =>
+      ReportCardSummary(
+        examId: j['id'] as String,
+        name: j['name'] as String,
+        startsOn: j['startsOn'] as String,
+        endsOn: j['endsOn'] as String,
+        published: j['published'] as bool? ?? true,
+        percent: _num(j['percent']),
+        grade: j['grade'] as String?,
+        gradeLabel: j['gradeLabel'] as String?,
+        passed: j['passed'] as bool?,
+        position: j['position'] as int?,
+        classSize: j['classSize'] as int? ?? 0,
+      );
+}
+
+class SubjectResult {
+  SubjectResult({
+    required this.subject,
+    required this.maxMarks,
+    required this.obtained,
+    required this.absent,
+    required this.percent,
+    required this.grade,
+    required this.passed,
+    required this.classAverage,
+    required this.highest,
+    required this.remark,
+  });
+  final String subject;
+  final double maxMarks;
+  final double? obtained;
+  final bool absent;
+  final double? percent;
+  final String? grade;
+  final bool? passed;
+  final double? classAverage;
+  final double? highest;
+  final String? remark;
+
+  factory SubjectResult.fromJson(Map<String, dynamic> j) => SubjectResult(
+    subject: j['subject'] as String,
+    maxMarks: _num(j['maxMarks'])!,
+    obtained: _num(j['obtained']),
+    absent: j['absent'] as bool? ?? false,
+    percent: _num(j['percent']),
+    grade: j['grade'] as String?,
+    passed: j['passed'] as bool?,
+    classAverage: _num(j['classAverage']),
+    highest: _num(j['highest']),
+    remark: j['remark'] as String?,
+  );
+}
+
+class GradeBand {
+  GradeBand(this.grade, this.min, this.label);
+  final String grade;
+  final double min;
+  final String label;
+}
+
+class ReportCard {
+  ReportCard({
+    required this.examName,
+    required this.startsOn,
+    required this.endsOn,
+    required this.schoolName,
+    required this.studentName,
+    required this.firstName,
+    required this.admissionNo,
+    required this.className,
+    required this.classTeacher,
+    required this.subjects,
+    required this.obtained,
+    required this.maxMarks,
+    required this.percent,
+    required this.grade,
+    required this.gradeLabel,
+    required this.passed,
+    required this.position,
+    required this.positionText,
+    required this.classSize,
+    required this.classAverage,
+    required this.remark,
+    required this.remarkBy,
+    required this.attendance,
+    required this.scale,
+    required this.passPercent,
+  });
+  final String examName;
+  final String startsOn;
+  final String endsOn;
+  final String schoolName;
+  final String studentName;
+  final String firstName;
+  final String admissionNo;
+  final String className;
+  final String? classTeacher;
+  final List<SubjectResult> subjects;
+  final double obtained;
+  final double maxMarks;
+  final double? percent;
+  final String? grade;
+  final String? gradeLabel;
+  final bool? passed;
+  final int? position;
+  final String? positionText;
+  final int classSize;
+  final double? classAverage;
+  final String? remark;
+  final String? remarkBy;
+  final AttendanceSummary attendance;
+  final List<GradeBand> scale;
+  final double passPercent;
+
+  factory ReportCard.fromJson(Map<String, dynamic> j) {
+    final exam = j['exam'] as Map<String, dynamic>;
+    final st = j['student'] as Map<String, dynamic>;
+    final total = j['total'] as Map<String, dynamic>;
+    final remark = j['remark'] as Map<String, dynamic>?;
+    return ReportCard(
+      examName: exam['name'] as String,
+      startsOn: exam['startsOn'] as String,
+      endsOn: exam['endsOn'] as String,
+      schoolName: (j['school'] as Map<String, dynamic>)['name'] as String,
+      studentName: st['name'] as String,
+      firstName: st['firstName'] as String,
+      admissionNo: st['admissionNo'] as String,
+      className: st['className'] as String,
+      classTeacher: j['classTeacher'] as String?,
+      subjects: (j['subjects'] as List)
+          .map((e) => SubjectResult.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      obtained: _num(total['obtained'])!,
+      maxMarks: _num(total['maxMarks'])!,
+      percent: _num(total['percent']),
+      grade: total['grade'] as String?,
+      gradeLabel: total['gradeLabel'] as String?,
+      passed: total['passed'] as bool?,
+      position: j['position'] as int?,
+      positionText: j['positionText'] as String?,
+      classSize: j['classSize'] as int? ?? 0,
+      classAverage: _num(j['classAverage']),
+      remark: remark?['text'] as String?,
+      remarkBy: remark?['by'] as String?,
+      attendance: AttendanceSummary.fromJson(
+        j['attendance'] as Map<String, dynamic>,
+      ),
+      scale: [
+        for (final b
+            in (j['gradingScale'] as List).cast<Map<String, dynamic>>())
+          GradeBand(
+            b['grade'] as String,
+            _num(b['min'])!,
+            b['label'] as String,
+          ),
+      ],
+      passPercent: _num(j['passPercent']) ?? 33,
+    );
+  }
+}
+
+class SyllabusTopic {
+  SyllabusTopic({
+    required this.title,
+    required this.term,
+    required this.doneOn,
+  });
+  final String title;
+  final String? term;
+  final String? doneOn;
+  bool get done => doneOn != null;
+}
+
+class SyllabusSubject {
+  SyllabusSubject({
+    required this.subject,
+    required this.total,
+    required this.done,
+    required this.percent,
+    required this.next,
+    required this.topics,
+  });
+  final String subject;
+  final int total;
+  final int done;
+  final int percent;
+  final String? next;
+  final List<SyllabusTopic> topics;
+}
+
+class Syllabus {
+  Syllabus({
+    required this.total,
+    required this.done,
+    required this.percent,
+    required this.subjects,
+  });
+  final int total;
+  final int done;
+  final int percent;
+  final List<SyllabusSubject> subjects;
+
+  factory Syllabus.fromJson(Map<String, dynamic> j) => Syllabus(
+    total: j['total'] as int,
+    done: j['done'] as int,
+    percent: j['percent'] as int,
+    subjects: [
+      for (final s in (j['subjects'] as List).cast<Map<String, dynamic>>())
+        SyllabusSubject(
+          subject: s['subject'] as String,
+          total: s['total'] as int,
+          done: s['done'] as int,
+          percent: s['percent'] as int,
+          next: s['next'] as String?,
+          topics: [
+            for (final t in (s['topics'] as List).cast<Map<String, dynamic>>())
+              SyllabusTopic(
+                title: t['title'] as String,
+                term: t['term'] as String?,
+                doneOn: t['doneOn'] as String?,
+              ),
+          ],
+        ),
+    ],
+  );
+}

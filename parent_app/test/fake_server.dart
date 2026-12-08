@@ -183,6 +183,162 @@ class FakeServer {
             'details': null,
           },
         ]);
+      case ('GET', final p) when p.endsWith('/report-cards'):
+        return json([
+          {
+            'id': 'x1',
+            'name': 'First term',
+            'startsOn': _day(-70),
+            'endsOn': _day(-63),
+            'published': true,
+            'percent': 87.1,
+            'grade': 'A1',
+            'gradeLabel': 'Outstanding',
+            'passed': true,
+            'position': 2,
+            'classSize': 8,
+            'subjects': 2,
+          },
+        ]);
+      case ('GET', final p) when p.contains('/report-cards/'):
+        return json({
+          'exam': {
+            'id': 'x1',
+            'name': 'First term',
+            'startsOn': _day(-70),
+            'endsOn': _day(-63),
+            'published': true,
+          },
+          'school': {'name': 'Demo School', 'motto': null},
+          'student': {
+            'id': 'c1',
+            'name': 'Ahmed Khan',
+            'firstName': 'Ahmed',
+            'admissionNo': 'A-1001',
+            'photoUrl': null,
+            'className': 'Grade 9',
+          },
+          'classTeacher': 'Ayesha Malik',
+          'subjects': [
+            {
+              'paperId': 'p1',
+              'subject': 'English',
+              'maxMarks': 100,
+              'obtained': 86.5,
+              'absent': false,
+              'percent': 86.5,
+              'grade': 'A1',
+              'passed': true,
+              'classAverage': 72.4,
+              'highest': 95,
+              'remark': 'Lovely essay',
+            },
+            {
+              'paperId': 'p2',
+              'subject': 'Physics',
+              'maxMarks': 75,
+              'obtained': 20,
+              'absent': false,
+              'percent': 26.7,
+              'grade': 'F',
+              'passed': false,
+              'classAverage': 61,
+              'highest': 70,
+              'remark': null,
+            },
+          ],
+          'total': {
+            'obtained': 106.5,
+            'maxMarks': 175,
+            'percent': 60.9,
+            'grade': 'B',
+            'gradeLabel': 'Very good',
+            'passed': false,
+            'complete': true,
+          },
+          'position': 2,
+          'positionText': '2nd',
+          'classSize': 8,
+          'classAverage': 70.2,
+          'remark': {
+            'text': 'A keen and thoughtful student.',
+            'by': 'Ayesha Malik',
+          },
+          'attendance': {
+            'days': 40,
+            'present': 37,
+            'absent': 2,
+            'late': 1,
+            'leave': 0,
+            'percent': 95,
+          },
+          'gradingScale': [
+            {'grade': 'A1', 'min': 80, 'label': 'Outstanding'},
+            {'grade': 'A', 'min': 70, 'label': 'Excellent'},
+            {'grade': 'B', 'min': 60, 'label': 'Very good'},
+            {'grade': 'C', 'min': 50, 'label': 'Good'},
+            {'grade': 'D', 'min': 40, 'label': 'Fair'},
+            {'grade': 'E', 'min': 33, 'label': 'Pass'},
+            {'grade': 'F', 'min': 0, 'label': 'Needs to improve'},
+          ],
+          'passPercent': 33,
+        });
+      case ('GET', final p) when p.endsWith('/syllabus'):
+        return json({
+          'total': 5,
+          'done': 3,
+          'percent': 60,
+          'subjects': [
+            {
+              'subject': 'Mathematics',
+              'total': 3,
+              'done': 2,
+              'percent': 67,
+              'next': 'Factorisation',
+              'topics': [
+                {
+                  'id': 't1',
+                  'title': 'Matrices',
+                  'term': 'First term',
+                  'doneOn': _day(-30),
+                },
+                {
+                  'id': 't2',
+                  'title': 'Logarithms',
+                  'term': 'First term',
+                  'doneOn': _day(-10),
+                },
+                {
+                  'id': 't3',
+                  'title': 'Factorisation',
+                  'term': 'Mid-term',
+                  'doneOn': null,
+                },
+              ],
+            },
+            {
+              'subject': 'Physics',
+              'total': 2,
+              'done': 1,
+              'percent': 50,
+              'next': 'Dynamics',
+              'topics': [
+                {
+                  'id': 't4',
+                  'title': 'Kinematics',
+                  'term': 'First term',
+                  'doneOn': _day(-20),
+                },
+                {
+                  'id': 't5',
+                  'title': 'Dynamics',
+                  'term': 'Mid-term',
+                  'doneOn': null,
+                },
+              ],
+            },
+          ],
+        });
       case ('GET', final p) when p.endsWith('/attendance'):
         final today = DateTime.now();
         final month = '${today.year}-${today.month.toString().padLeft(2, '0')}';

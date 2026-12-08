@@ -231,7 +231,14 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await startApp(tester, signedIn: true);
-    for (final screen in ['Homework', 'Attendance', 'Calendar', 'Notices']) {
+    for (final screen in [
+      'Results',
+      'Homework',
+      'Attendance',
+      'Syllabus',
+      'Calendar',
+      'Notices',
+    ]) {
       await tester.ensureVisible(find.text(screen).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text(screen).first);
@@ -239,5 +246,47 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('results: latest card, then the full report card', (
+    tester,
+  ) async {
+    await startApp(tester, signedIn: true);
+    await tester.ensureVisible(find.text('Results').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Results').first);
+    await tester.pumpAndSettle();
+    expect(find.text('First term'), findsOneWidget);
+    expect(find.text('87.1%'), findsOneWidget);
+    expect(find.text('2nd of 8'), findsOneWidget);
+
+    await tester.tap(find.text('Open report card'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ahmed Khan'), findsOneWidget);
+    expect(find.text('106.5 out of 175 marks'), findsOneWidget);
+    expect(find.text('Needs a retake in some subjects'), findsOneWidget);
+    expect(find.text('86.5 / 100'), findsOneWidget);
+    expect(find.text('“Lovely essay”'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('A keen and thoughtful student.'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('— Ayesha Malik'), findsOneWidget);
+  });
+
+  testWidgets('syllabus: progress per subject, topics on tap', (tester) async {
+    await startApp(tester, signedIn: true);
+    await tester.ensureVisible(find.text('Syllabus').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Syllabus').first);
+    await tester.pumpAndSettle();
+    expect(find.text('3 of 5 topics'), findsOneWidget);
+    expect(find.text('2 of 3 topics · Next: Factorisation'), findsOneWidget);
+    expect(find.text('Logarithms'), findsNothing);
+    await tester.tap(find.text('Mathematics'));
+    await tester.pumpAndSettle();
+    expect(find.text('Logarithms'), findsOneWidget);
+    expect(find.textContaining('Up next'), findsOneWidget);
   });
 }
