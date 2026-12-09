@@ -18,6 +18,10 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **School calendar** | **Notice board** |
 | ![School calendar](docs/screenshots/10-school-calendar.png) | ![Notice board](docs/screenshots/11-notice-board.png) |
 
+**Parent–teacher messages, read only for the office**
+
+![Messages](docs/screenshots/12-messages.png)
+
 ![Student ID card](docs/screenshots/5-student-id-card.png)
 
 ## What's built
@@ -48,6 +52,7 @@ React + Vite web app for admin and accounts staff (`portal/`):
 - **Grading scale:** start from the Pakistani board scale (A1 from 80%, pass 33%) or set the school's own grades and pass mark; problems are shown while typing and a "Try it" box shows the grade for any score
 - **School calendar:** holidays, exams, meetings and events by month; parents see them in their app
 - **Notice board:** send a notice to the whole school or one class, pin important ones to the top, remove old ones
+- **Messages:** every parent–teacher conversation, searchable, read only. The office can look into a concern without asking for screenshots; reading does not mark anything as read, and nothing can be edited or deleted
 - **Canteen items** and the **audit log**
 
 ## Run it
@@ -99,6 +104,7 @@ All routes are under `/api`.
 | Homework | `GET /classes/:id/homework`, `POST /classes/:id/homework`, `DELETE /homework/:id`, `GET /me/homework` |
 | Notices | `GET /notices`, `POST /notices`, `PATCH /notices/:id` (pin, admin), `DELETE /notices/:id`, `GET /me/notices` |
 | Exams & results | `GET /exams`, `POST /exams`, `GET /exams/:id/progress`, `POST /exams/:id/publish`, `POST /exams/:id/unpublish`, `DELETE /exams/:id`, `GET /classes/:id/exams/:examId`, `POST /classes/:id/exams/:examId/papers`, `DELETE /papers/:id`, `GET /papers/:id/marks`, `PUT /papers/:id/marks`, `PUT /exams/:id/remarks/:studentId` |
+| Messages | `GET /messages/contacts`, `GET /messages/unread`, `GET /conversations?q=` (office sees all), `POST /conversations` (open or start), `GET /conversations/:id`, `POST /conversations/:id/messages` |
 | Report cards | `GET /students/:id/report-cards`, `GET /students/:id/report-cards/:examId` (parents see published ones only) |
 | Syllabus | `GET /classes/:id/syllabus`, `POST /classes/:id/syllabus`, `PATCH /syllabus/:id`, `DELETE /syllabus/:id`, `GET /students/:id/syllabus` |
 | School calendar | `GET /calendar?from=&to=`, `POST /calendar` (admin), `DELETE /calendar/:id` |
@@ -108,7 +114,7 @@ All routes are under `/api`.
 
 ```
 backend/
-  migrations/*.sql             database schema (001 init … 007 grading)
+  migrations/*.sql             database schema (001 init … 008 messages)
   src/domain/siblingDiscount.ts discount engine (pure, fully unit-tested)
   src/domain/billing.ts        invoices + payments
   src/domain/wallet.ts         wallet + canteen purchase rules
@@ -129,4 +135,4 @@ docs/screenshots/              screenshots used in this README
 - Push worker delivering the `notifications` outbox via FCM, SMS or WhatsApp
 - Push notifications through Firebase, and Urdu translation
 - Student photo upload; bulk import of students from Excel
-- Academics: timetable, teacher–parent messaging, report card PDF download in the parent app; transport GPS; HR and payroll
+- Academics: timetable, report card PDF download in the parent app; transport GPS; HR and payroll

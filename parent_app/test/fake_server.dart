@@ -11,6 +11,27 @@ class FakeServer {
   bool cardBlocked = false;
   Map<String, dynamic>? lastControls;
 
+  /// The conversation with Ahmed's class teacher.
+  final List<Map<String, dynamic>> messages = [
+    {
+      'id': 'm1',
+      'body': 'Ahmed was unwell on Tuesday. Can he do the practical later?',
+      'createdAt': DateTime.now().subtract(const Duration(days: 1, hours: 2)).toUtc().toIso8601String(),
+      'senderName': 'Imran Khan',
+      'fromTeacher': false,
+      'mine': true,
+    },
+    {
+      'id': 'm2',
+      'body': 'Of course. He can do it on Thursday in the 5th period.',
+      'createdAt': DateTime.now().subtract(const Duration(minutes: 40)).toUtc().toIso8601String(),
+      'senderName': 'Ayesha Malik',
+      'fromTeacher': true,
+      'mine': false,
+    },
+  ];
+  bool messagesRead = false;
+
   List<http.Request> calls(String method, String path) => requests
       .where((r) => r.method == method && r.url.path == '/api$path')
       .toList();
@@ -149,6 +170,59 @@ class FakeServer {
       case ('POST', '/cards/card-c2/revoke'):
         cardBlocked = true;
         return json({'id': 'card-c2', 'status': 'revoked'});
+      case ('GET', '/messages/unread'):
+        return json({'count': messagesRead ? 0 : 1});
+      case ('GET', '/conversations'):
+        final last = messages.last;
+        return json([
+          {
+            'id': 'conv1',
+            'student': {'id': 'c1', 'name': 'Ahmed Khan', 'className': 'Grade 9'},
+            'teacher': {'id': 't1', 'name': 'Ayesha Malik', 'isClassTeacher': true},
+            'guardianName': 'Imran Khan',
+            'last': {'body': last['body'], 'at': last['createdAt'], 'mine': last['mine'], 'fromTeacher': last['fromTeacher']},
+            'unread': messagesRead ? 0 : 1,
+            'messageCount': messages.length,
+          },
+        ]);
+      case ('GET', '/messages/contacts'):
+        return json({
+          'children': [
+            {
+              'studentId': 'c1',
+              'studentName': 'Ahmed Khan',
+              'className': 'Grade 9',
+              'teachers': [
+                {'id': 't1', 'name': 'Ayesha Malik', 'isClassTeacher': true, 'conversationId': 'conv1'},
+              ],
+            },
+            {
+              'studentId': 'c2',
+              'studentName': 'Sara Khan',
+              'className': 'Grade 6',
+              'teachers': [
+                {'id': 't2', 'name': 'Usman Tariq', 'isClassTeacher': true, 'conversationId': null},
+              ],
+            },
+          ],
+        });
+      case ('POST', '/conversations'):
+        return json({'id': 'conv2'});
+      case ('GET', '/conversations/conv1'):
+        messagesRead = true;
+        return json(_thread('conv1', 'c1', 'Ahmed', 'Grade 9', 'Ayesha Malik', messages));
+      case ('GET', '/conversations/conv2'):
+        return json(_thread('conv2', 'c2', 'Sara', 'Grade 6', 'Usman Tariq', []));
+      case ('POST', '/conversations/conv1/messages'):
+        messages.add({
+          'id': 'm${messages.length + 1}',
+          'body': body['body'],
+          'createdAt': DateTime.now().toUtc().toIso8601String(),
+          'senderName': 'Imran Khan',
+          'fromTeacher': false,
+          'mine': true,
+        });
+        return json(messages.last, 201);
       case ('GET', '/me/notifications'):
         return json([]);
       case ('GET', '/me/homework'):
@@ -438,3 +512,23 @@ class FakeServer {
     'sibling_discount_minor': discount,
   };
 }
+
+Map<String, dynamic> _thread(
+  String id,
+  String studentId,
+  String first,
+  String className,
+  String teacher,
+  List<Map<String, dynamic>> messages,
+) => {
+  'id': id,
+  'student': {'id': studentId, 'name': '$first Khan', 'firstName': first, 'className': className},
+  'teacher': {'id': 't', 'name': teacher, 'isClassTeacher': true},
+  'guardians': [
+    {'name': 'Imran Khan', 'relation': 'father'},
+  ],
+  'canReply': true,
+  'replyBlockedReason': null,
+  'seenAt': null,
+  'messages': messages,
+};

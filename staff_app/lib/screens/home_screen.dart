@@ -6,6 +6,8 @@ import '../core/teaching.dart';
 import 'class_screen.dart';
 import 'device_screen.dart';
 import 'gate_screen.dart';
+import 'messages_screen.dart';
+import '../core/messaging.dart';
 import 'pos_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -39,6 +41,8 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 20),
             if (user.canTeach) ...[
               const _MyClasses(),
+              const SizedBox(height: 12),
+              const _MessagesCard(),
               const SizedBox(height: 20),
               const Text('Scanning', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
@@ -78,7 +82,8 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _ModeCard extends StatelessWidget {
-  const _ModeCard({required this.icon, required this.title, required this.text, required this.onTap});
+  const _ModeCard({required this.icon, required this.title, required this.text, required this.onTap, this.badge = 0});
+  final int badge;
   final IconData icon;
   final String title;
   final String text;
@@ -93,7 +98,12 @@ class _ModeCard extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Row(children: [
-            CircleAvatar(radius: 28, backgroundColor: accent.withValues(alpha: 0.12), child: Icon(icon, color: accent, size: 30)),
+            Badge(
+              isLabelVisible: badge > 0,
+              label: Text('$badge'),
+              backgroundColor: badRed,
+              child: CircleAvatar(radius: 28, backgroundColor: accent.withValues(alpha: 0.12), child: Icon(icon, color: accent, size: 30)),
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -197,5 +207,48 @@ class _MyClassesState extends State<_MyClasses> {
         },
       ),
     ]);
+  }
+}
+
+/// Messages from parents, with the unread count.
+class _MessagesCard extends StatefulWidget {
+  const _MessagesCard();
+
+  @override
+  State<_MessagesCard> createState() => _MessagesCardState();
+}
+
+class _MessagesCardState extends State<_MessagesCard> {
+  late final Messaging _m = Messaging(AppScope.of(context).session.api);
+  int? _unread;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_unread == null) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final n = await _m.unread();
+      if (mounted) setState(() => _unread = n);
+    } catch (_) {
+      if (mounted) setState(() => _unread = 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = _unread ?? 0;
+    return _ModeCard(
+      icon: Icons.forum_outlined,
+      title: n == 0 ? 'Messages' : 'Messages · $n new',
+      text: n == 0 ? 'Talk to the parents of your classes.' : 'Parents are waiting for a reply.',
+      badge: n,
+      onTap: () async {
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MessagesScreen()));
+        _refresh();
+      },
+    );
   }
 }

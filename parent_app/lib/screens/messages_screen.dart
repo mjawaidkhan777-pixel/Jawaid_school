@@ -158,9 +158,9 @@ class _ConversationTile extends StatelessWidget {
                 children: [
                   KidAvatar(initials: _initials(c.teacherName), color: const Color(0xFF475569), size: 48),
                   Positioned(
-                    right: -4,
-                    bottom: -4,
-                    child: KidAvatar(initials: first[0], color: color, size: 24, ring: true),
+                    right: -7,
+                    bottom: -7,
+                    child: KidAvatar(initials: first[0], color: color, size: 22, ring: true),
                   ),
                 ],
               ),
@@ -355,11 +355,20 @@ class _ChatScreenState extends State<ChatScreen> {
   ];
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_t == null && _error == null && _poll == null) _start();
+  }
+
+  void _start() {
     _load();
     // New replies show while the conversation is open.
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => _load(quiet: true));
+  }
+
+  @override
+  void initState() {
+    super.initState();
     _text.addListener(() => setState(() {}));
   }
 
@@ -498,12 +507,15 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       }
     }
+    // Long-press selects text, so parents can copy a date or a phone number.
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(
-        controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-        children: items,
+      child: SelectionArea(
+        child: ListView(
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
+          children: items,
+        ),
       ),
     );
   }
@@ -623,7 +635,7 @@ class _Bubble extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SelectableText(
+                  Text(
                     m.body,
                     style: TextStyle(color: mine ? Colors.white : AppColors.ink, fontSize: 15, height: 1.4),
                   ),

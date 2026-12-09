@@ -170,7 +170,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await startApp(tester, signedIn: true);
-    for (final tab in ['Fees', 'Alerts', 'Account', 'Home']) {
+    for (final tab in ['Fees', 'Messages', 'Alerts', 'Account', 'Home']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
     }
@@ -288,5 +288,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Logarithms'), findsOneWidget);
     expect(find.textContaining('Up next'), findsOneWidget);
+  });
+
+  testWidgets('messages: unread badge, read the thread and reply', (tester) async {
+    final server = await startApp(tester, signedIn: true);
+    // The Messages tab shows one unread message.
+    expect(find.text('1'), findsWidgets);
+    await tester.tap(find.text('Messages').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ayesha Malik'), findsOneWidget);
+    expect(find.text('About Ahmed · class teacher'), findsOneWidget);
+
+    await tester.tap(find.text('Ayesha Malik'));
+    await tester.pumpAndSettle();
+    expect(find.text('Of course. He can do it on Thursday in the 5th period.'), findsOneWidget);
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+
+    // Send stays off until something is written.
+    final send = find.widgetWithIcon(IconButton, Icons.send_rounded);
+    expect(tester.widget<IconButton>(send).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), '  Thank you, he will be there.  ');
+    await tester.pump();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(server.calls('POST', '/conversations/conv1/messages').single.body, contains('Thank you, he will be there.'));
+    expect(find.text('Thank you, he will be there.'), findsOneWidget);
+    expect(find.text('Sent'), findsOneWidget);
+
+    // Back on the list the badge has gone and the last message is ours.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('You: Thank you, he will be there.'), findsOneWidget);
+  });
+
+  testWidgets("messages: write to a child's teacher for the first time", (tester) async {
+    final server = await startApp(tester, signedIn: true);
+    await tester.tap(find.text('Messages').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New message'));
+    await tester.pumpAndSettle();
+    expect(find.text("Ahmed's teachers · Grade 9"), findsOneWidget);
+    await tester.tap(find.text('Usman Tariq'));
+    await tester.pumpAndSettle();
+    expect(server.calls('POST', '/conversations').single.body, contains('"teacherId":"t2"'));
+    // An empty conversation offers ready-made starts.
+    expect(find.text('Write to Usman Tariq'), findsOneWidget);
+    await tester.tap(find.text('My child will be absent tomorrow.'));
+    await tester.pump();
+    expect(find.widgetWithText(TextField, 'My child will be absent tomorrow.'), findsOneWidget);
   });
 }

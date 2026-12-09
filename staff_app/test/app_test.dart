@@ -355,4 +355,47 @@ void main() {
     expect(h.server.topicDone['t2'], isTrue);
     expect(find.text('2 of 2 topics taught'), findsOneWidget);
   });
+
+  testWidgets("teacher reads a parent's message and replies with one tap", (tester) async {
+    final h = await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    expect(find.text('Messages · 1 new'), findsOneWidget);
+    await tester.tap(find.text('Messages · 1 new'));
+    await settle(tester);
+    expect(find.text('Imran Khan · Grade 9'), findsOneWidget);
+
+    await tester.tap(find.text('Ahmed Khan'));
+    await settle(tester);
+    expect(find.text('Ahmed was unwell on Tuesday. Can he do the practical later?'), findsOneWidget);
+    expect(find.text('Imran Khan (father) · Grade 9'), findsOneWidget);
+    await tester.tap(find.text('Thank you, noted.'));
+    await settle(tester);
+    expect(h.server.sentMessages.single['body'], 'Thank you, noted.');
+    expect(find.text('Sent'), findsOneWidget);
+
+    // Back home, nothing is waiting any more.
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.text('You: Thank you, noted.'), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.text('Messages'), findsOneWidget);
+  });
+
+  testWidgets('teacher finds a student and writes to the family', (tester) async {
+    final h = await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    await tester.tap(find.text('Messages · 1 new'));
+    await settle(tester);
+    await tester.tap(find.text('Message a family'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'noor');
+    await tester.pumpAndSettle();
+    expect(find.text('Ahmed Khan'), findsNothing);
+    await tester.tap(find.text('Zainab Noor'));
+    await settle(tester);
+    expect(h.server.openedFor, ['s3']);
+    expect(find.text("Write to Zainab's family"), findsOneWidget);
+    expect(find.text('Your message goes to Imran Khan (father).'), findsOneWidget);
+  });
 }

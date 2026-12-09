@@ -20,6 +20,7 @@ import ClassTeachers from './pages/ClassTeachers';
 import SchoolCalendar from './pages/SchoolCalendar';
 import NoticeBoard from './pages/NoticeBoard';
 import Grading from './pages/Grading';
+import Messages from './pages/Messages';
 import ReportCards from './pages/ReportCards';
 import './styles.css';
 
@@ -48,6 +49,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="calendar" element={<SchoolCalendar />} />
           <Route path="notices" element={<NoticeBoard />} />
           <Route path="grading" element={<Grading />} />
+          <Route path="messages" element={<Messages />} />
           <Route path="exams/:examId/classes/:classId/report-cards" element={<ReportCards />} />
           <Route path="audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />

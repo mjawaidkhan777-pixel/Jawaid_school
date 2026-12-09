@@ -18,12 +18,16 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 |---|---|---|
 | ![](../docs/screenshots/parent-app/15-results.png) | ![](../docs/screenshots/parent-app/16-report-card.png) | ![](../docs/screenshots/parent-app/17-syllabus.png) |
 
+| Messages | Talking to a teacher | Write to a teacher |
+|---|---|---|
+| ![](../docs/screenshots/parent-app/18-messages.png) | ![](../docs/screenshots/parent-app/19-chat.png) | ![](../docs/screenshots/parent-app/20-write-to-teacher.png) |
+
 ## Design
 
 - **The school's own look.** The school's name, logo, motto and brand colour come from the server (`GET /api/auth/config`), so each school sees its own app. The colour is set in the admin settings; there is nothing to change in the app. It is cached, so the app still shows the right branding offline.
 - **Each child has a colour** (by birth order: indigo, pink, amber, …), used for their avatar, their page header and their vouchers. Parents with several children can tell them apart at a glance.
 - **Answer first.** Home shows what a parent checks every day: fees due (with the due date and sibling savings) and where each child is right now ("In school since 7:45", "On the bus"). Everything else is one tap away.
-- **Few, big, plain actions.** Four tabs; buttons say what they do ("Pay Rs 29,500", "Block lost card"); preset top-up amounts; dangerous actions ask first.
+- **Few, big, plain actions.** Five tabs; buttons say what they do ("Pay Rs 29,500", "Block lost card"); preset top-up amounts; dangerous actions ask first.
 - **Readable.** Plus Jakarta Sans (bundled, OFL), money in tabular figures, soft cards on a light background. Layouts are tested at 130% phone text size.
 - Design tokens live in `lib/ui/` (`tokens.dart`, `theme.dart`, `kit.dart`).
 
@@ -38,6 +42,7 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 - **Class attendance:** the year's attendance % with present / absent / late / leave counts, a month calendar coloured by day, and the days to note with the teacher's remarks
 - **Results:** each child's latest result (grade, score, position in class) and earlier exams; the full report card shows every subject with a bar against the class average, the highest mark, teacher notes, the class teacher's remarks, attendance and how grades work
 - **Syllabus:** how much of each subject has been covered, the next topic, and every topic with the date it was taught
+- **Messages:** write to any teacher of a child (class teacher first). One conversation per teacher and child, shared by both parents; unread badge on the tab; "Sent" / "Seen"; ready-made starts ("My child will be absent tomorrow."); new replies appear while the chat is open; a message alert opens the conversation
 - **School calendar:** holidays, exams, events and parent–teacher meetings
 - **Notice board:** school-wide and class notices, pinned ones first
 - **Alerts:** attendance (gate and class register), homework, results, purchases, vouchers and payments
@@ -74,4 +79,4 @@ Before publishing: set the app ID (`pk.school.parent_app`) to the school's own, 
 
 - Push notifications (Firebase): the backend already stores device tokens (`POST /api/me/devices`) and keeps an outbox of alerts; the app needs a Firebase project to register for them.
 - Urdu translation and right-to-left layout.
-- Timetable and teacher messaging; downloading the report card as a PDF.
+- Timetable; downloading the report card as a PDF.

@@ -315,3 +315,15 @@ input.w-num { width: 90px; }
 .grading-table td:nth-child(4) { width: 100%; min-width: 150px; }
 .grade-preview { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; margin: 6px 0 12px; }
 .grade-preview strong { font-size: 30px; min-width: 48px; text-align: center; color: var(--accent); }
+
+/* ---------- messages (office, read only) */
+.messages-layout { grid-template-columns: 360px minmax(0, 1fr); }
+input.search { width: 100%; margin-bottom: 12px; }
+.msg-snippet { font-size: 13.5px; color: var(--ink-2, #334155); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.thread-who { margin: -4px 0 14px; }
+.thread { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; overflow-y: auto; padding: 4px; }
+.bubble { max-width: 78%; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: #fff; }
+.bubble.from-teacher { align-self: flex-end; background: #e8f4f1; border-color: #c6e3dc; border-bottom-right-radius: 4px; }
+.bubble.from-parent { align-self: flex-start; border-bottom-left-radius: 4px; }
+.bubble-head { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.bubble-body { white-space: pre-wrap; line-height: 1.45; }

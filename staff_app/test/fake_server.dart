@@ -47,6 +47,9 @@ class FakeServer {
   Map<String, dynamic>? postedNotice;
   Map<String, dynamic>? savedMarks;
   final Map<String, bool> topicDone = {'t1': true, 't2': false};
+  final List<Map<String, dynamic>> sentMessages = [];
+  final List<String> openedFor = [];
+  bool convRead = false;
 
   List<http.Request> calls(String method, String path) => requests.where((r) => r.method == method && r.url.path == '/api$path').toList();
 
@@ -209,6 +212,71 @@ class FakeServer {
       case ('POST', '/notices'):
         postedNotice = body;
         return json({'id': 'n1'}, 201);
+    }
+    final now = DateTime.now().toUtc();
+    Map<String, dynamic> msg(String id, String text, Duration ago, bool mine) => {
+          'id': id,
+          'body': text,
+          'createdAt': now.subtract(ago).toIso8601String(),
+          'senderName': mine ? 'Ayesha Malik' : 'Imran Khan',
+          'fromTeacher': mine,
+          'mine': mine,
+        };
+    final thread = [
+      msg('m1', 'Ahmed was unwell on Tuesday. Can he do the practical later?', const Duration(minutes: 30), false),
+      for (final (i, m) in sentMessages.indexed) msg('x$i', m['body'] as String, Duration.zero, true),
+    ];
+    Map<String, dynamic> threadJson(String id, String first, List<Map<String, dynamic>> messages) => {
+          'id': id,
+          'student': {'id': 's', 'name': '$first Khan', 'firstName': first, 'className': 'Grade 9'},
+          'teacher': {'id': 't1', 'name': 'Ayesha Malik', 'isClassTeacher': true},
+          'guardians': [
+            {'name': 'Imran Khan', 'relation': 'father'},
+          ],
+          'canReply': true,
+          'replyBlockedReason': null,
+          'seenAt': null,
+          'messages': messages,
+        };
+    switch ((req.method, path)) {
+      case ('GET', '/messages/unread'):
+        return json({'count': convRead ? 0 : 1});
+      case ('GET', '/conversations'):
+        return json([
+          {
+            'id': 'c1',
+            'student': {'id': 's1', 'name': 'Ahmed Khan', 'className': 'Grade 9'},
+            'teacher': {'id': 't1', 'name': 'Ayesha Malik', 'isClassTeacher': true},
+            'guardianName': 'Imran Khan',
+            'last': {'body': thread.last['body'], 'at': thread.last['createdAt'], 'mine': thread.last['mine'], 'fromTeacher': thread.last['mine']},
+            'unread': convRead ? 0 : 1,
+            'messageCount': thread.length,
+          },
+        ]);
+      case ('GET', '/conversations/c1'):
+        convRead = true;
+        return json(threadJson('c1', 'Ahmed', thread));
+      case ('POST', '/conversations/c1/messages'):
+        sentMessages.add(body);
+        return json({'id': 'x', 'body': body['body']}, 201);
+      case ('GET', '/messages/contacts'):
+        return json({
+          'classes': [
+            {
+              'classId': 'g9',
+              'className': 'Grade 9',
+              'students': [
+                {'id': 's1', 'name': 'Ahmed Khan', 'guardianName': 'Imran Khan', 'conversationId': 'c1'},
+                {'id': 's3', 'name': 'Zainab Noor', 'guardianName': 'Noor family', 'conversationId': null},
+              ],
+            },
+          ],
+        });
+      case ('POST', '/conversations'):
+        openedFor.add(body['studentId'] as String);
+        return json({'id': 'c2'});
+      case ('GET', '/conversations/c2'):
+        return json(threadJson('c2', 'Zainab', []));
     }
     return json({'error': 'not_found', 'message': 'No route ${req.method} $path'}, 404);
   });

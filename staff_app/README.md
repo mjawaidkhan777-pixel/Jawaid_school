@@ -15,6 +15,10 @@ student ID card, and teachers take the class register, set homework and send not
 |---|---|---|
 | ![](../docs/screenshots/staff-app/10-marks.png) | ![](../docs/screenshots/staff-app/11-enter-marks.png) | ![](../docs/screenshots/staff-app/12-syllabus.png) |
 
+| Home: new messages | Messages | Chat with quick replies |
+|---|---|---|
+| ![](../docs/screenshots/staff-app/13-messages-home.png) | ![](../docs/screenshots/staff-app/14-messages.png) | ![](../docs/screenshots/staff-app/15-chat-quick-replies.png) |
+
 ## What it does
 
 **Teaching** (teachers, admin)
@@ -26,6 +30,7 @@ student ID card, and teachers take the class register, set homework and send not
 - **Marks:** pick the exam, add each subject paper (e.g. English out of 100), then type the marks in one list per paper. The app refuses marks above the total and anything that is not a whole or half mark, and has an "Absent" button. A progress bar per subject shows how many are marked; the class list shows each student's percentage, grade and position. Once the office publishes the results, marks are locked
 - **Report card remarks:** the class teacher taps a student to write the remark that appears on the report card
 - **Syllabus:** add topics per subject (one after another) and tick them off as they are taught; parents see the progress
+- **Messages:** the home screen shows how many parents are waiting for a reply. Teachers read and answer parents, or find any student in their classes (search by child or parent) and write to the family. One-tap quick replies ("Thank you, noted.", "I will check and get back to you."). Replies close if the teacher stops teaching the class; the history stays
 
 **Gate & bus** (gate staff, teachers, admin)
 - Arrived / Left / Boarded bus / Got off bus, with the scanner's place (e.g. "Main gate", "Bus 4")
