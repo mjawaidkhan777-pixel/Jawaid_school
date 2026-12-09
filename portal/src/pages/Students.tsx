@@ -45,7 +45,7 @@ export default function Students() {
             <tbody>
               {students.data?.map((s) => (
                 <tr key={s.id}>
-                  <td>{s.first_name} {s.last_name} {s.allergies.length > 0 && <Badge tone="warn">allergy</Badge>}</td>
+                  <td><Link to={`/students/${s.id}`}>{s.first_name} {s.last_name}</Link> {s.allergies.length > 0 && <Badge tone="warn">allergy</Badge>}</td>
                   <td className="mono">{s.admission_no}</td>
                   <td>{s.class_name ?? '—'}</td>
                   <td><Link to={`/families/${s.family_id}`}>{s.family_code}</Link></td>

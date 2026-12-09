@@ -338,4 +338,63 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(TextField, 'My child will be absent tomorrow.'), findsOneWidget);
   });
+
+  testWidgets('profile: parent adds health notes and an emergency contact', (tester) async {
+    final server = await startApp(tester, signedIn: true);
+    await tester.ensureVisible(find.text('Sara Khan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sara Khan'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Profile & health'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile & health'));
+    await tester.pumpAndSettle();
+    expect(find.text('Peanuts'), findsOneWidget);
+    expect(find.text('Can collect'), findsOneWidget);
+    expect(find.text('35202-2222222-2'), findsOneWidget);
+
+    // Health: add an allergy with one tap, a condition, and the blood group.
+    await tester.tap(find.text('Edit').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, 'Dust'));
+    await tester.pump();
+    await tester.enterText(find.widgetWithText(TextField, 'Conditions'), 'Wears glasses');
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'O+'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'O+'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Save health notes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save health notes'));
+    await tester.pumpAndSettle();
+    expect(server.health, containsPair('allergies', ['peanuts', 'dust']));
+    expect(server.health, containsPair('conditions', 'Wears glasses'));
+    expect(server.health, containsPair('bloodGroup', 'O+'));
+    expect(find.text('Wears glasses'), findsOneWidget);
+    // Let the "saved" message go before using the next form.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    // Contacts: a wrong phone number is caught before saving.
+    await tester.tap(find.text('Edit').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add another contact'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(3), 'Asad Khan');
+    await tester.enterText(fields.at(4), 'uncle');
+    await tester.enterText(fields.at(5), 'call me');
+    await tester.scrollUntilVisible(find.text('Save contacts'), 200, scrollable: find.ancestor(of: find.text('Contact 1'), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save contacts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use a number like 0300 1234567'), findsOneWidget);
+    await tester.enterText(fields.at(5), '0321 7654321');
+    await tester.scrollUntilVisible(find.text('Save contacts'), 200, scrollable: find.ancestor(of: find.text('Contact 1'), matching: find.byType(Scrollable)).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save contacts'));
+    await tester.pumpAndSettle();
+    expect(server.contacts.map((c) => (c as Map)['name']), ['Imran Khan', 'Asad Khan']);
+    expect(find.text('Asad Khan · uncle'), findsOneWidget);
+  });
 }

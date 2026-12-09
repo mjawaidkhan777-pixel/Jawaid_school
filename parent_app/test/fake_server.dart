@@ -32,6 +32,18 @@ class FakeServer {
   ];
   bool messagesRead = false;
 
+  Map<String, dynamic> health = {
+    'allergies': ['peanuts'],
+    'bloodGroup': null,
+    'conditions': null,
+    'medications': null,
+    'doctorName': null,
+    'doctorPhone': null,
+  };
+  List<dynamic> contacts = [
+    {'name': 'Imran Khan', 'relation': 'father', 'phone': '+92 300 1234567', 'canCollect': true},
+  ];
+
   List<http.Request> calls(String method, String path) => requests
       .where((r) => r.method == method && r.url.path == '/api$path')
       .toList();
@@ -170,6 +182,14 @@ class FakeServer {
       case ('POST', '/cards/card-c2/revoke'):
         cardBlocked = true;
         return json({'id': 'card-c2', 'status': 'revoked'});
+      case ('GET', '/students/c2/profile'):
+        return json(_profile(health, contacts));
+      case ('PUT', '/students/c2/profile/health'):
+        health = body;
+        return json(_profile(health, contacts));
+      case ('PUT', '/students/c2/contacts'):
+        contacts = body['contacts'] as List;
+        return json(_profile(health, contacts));
       case ('GET', '/messages/unread'):
         return json({'count': messagesRead ? 0 : 1});
       case ('GET', '/conversations'):
@@ -531,4 +551,27 @@ Map<String, dynamic> _thread(
   'replyBlockedReason': null,
   'seenAt': null,
   'messages': messages,
+};
+
+Map<String, dynamic> _profile(Map<String, dynamic> health, List<dynamic> contacts) => {
+  'student': {
+    'id': 'c2',
+    'firstName': 'Sara',
+    'lastName': 'Khan',
+    'admissionNo': 'A-1002',
+    'className': 'Grade 6',
+    'dateOfBirth': '2015-07-02',
+    'admittedOn': '2021-04-01',
+    'status': 'active',
+    'photoUrl': null,
+    'gender': 'female',
+    'bFormNo': '35202-2222222-2',
+    'homeAddress': 'House 12, Street 4, F-7/2, Islamabad',
+    'previousSchool': null,
+  },
+  'health': health,
+  'family': {'familyCode': 'FAM-001', 'guardianName': 'Imran Khan', 'guardianPhone': null, 'guardians': []},
+  'contacts': contacts,
+  'updated': null,
+  'canEdit': {'details': false, 'health': true, 'contacts': true},
 };

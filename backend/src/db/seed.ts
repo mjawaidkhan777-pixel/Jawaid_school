@@ -270,6 +270,31 @@ const out = await withTx(db, async (tx) => {
     }
   }
 
+  // ---------------------------------------------------------- profiles, health, emergency contacts
+  await tx.query(
+    `UPDATE students SET gender = 'male', blood_group = $2, b_form_no = $3, home_address = 'House 12, Street 4, F-7/2, Islamabad'
+      WHERE id = $1`, [ahmed, 'B+', '35202-1111111-1']);
+  await tx.query(
+    `UPDATE students SET gender = 'female', blood_group = 'O+', b_form_no = '35202-2222222-2', home_address = 'House 12, Street 4, F-7/2, Islamabad',
+            medical_conditions = 'Wears glasses; please seat her near the board.' WHERE id = $1`, [sara]);
+  await tx.query(
+    `UPDATE students SET gender = 'male', blood_group = 'B+', b_form_no = '35202-3333333-3', home_address = 'House 12, Street 4, F-7/2, Islamabad',
+            medical_conditions = 'Severe peanut allergy.', medications = 'EpiPen in his school bag; the office has a spare.',
+            doctor_name = 'Dr. Sana Malik', doctor_phone = '0300 7654321' WHERE id = $1`, [bilal]);
+  await tx.query(
+    `UPDATE students SET medical_conditions = 'Mild asthma, uses an inhaler before sport.'
+      WHERE school_id = $1 AND first_name = 'Hira' AND last_name = 'Javed'`, [school]);
+  for (const [i, [name, relation, phone, collect]] of ([
+    ['Imran Khan', 'father', '+92 300 1234567', true],
+    ['Ayesha Imran', 'mother', '+92 301 2345678', true],
+    ['Asad Khan', 'uncle', '+92 321 7654321', true],
+    ['Nasreen Bibi', 'grandmother', '051 2345678', false],
+  ] as const).entries()) {
+    await tx.query(
+      'INSERT INTO emergency_contacts (family_id, name, relation, phone, can_collect, position) VALUES ($1,$2,$3,$4,$5,$6)',
+      [family, name, relation, phone, collect, i + 1]);
+  }
+
   // ---------------------------------------------------------- parent–teacher messages
   // [student, teacher, [who, minutes ago, text][]]; the parent has not read Hina's last reply yet.
   const threads: [string, string, ['p' | 't', number, string][]][] = [

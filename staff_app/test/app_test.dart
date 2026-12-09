@@ -398,4 +398,37 @@ void main() {
     expect(find.text("Write to Zainab's family"), findsOneWidget);
     expect(find.text('Your message goes to Imran Khan (father).'), findsOneWidget);
   });
+
+  testWidgets('teacher sees the class health notes and a child\'s emergency contacts', (tester) async {
+    await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    await tester.tap(find.text('Grade 9'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Health notes'));
+    await settle(tester);
+    expect(find.text('1 child needs care. Tap a name for their emergency contacts.'), findsOneWidget);
+    expect(find.text('Peanuts'), findsOneWidget);
+    await tester.tap(find.text('Zainab Noor'));
+    await settle(tester);
+    expect(find.text('Allergic to peanuts'), findsOneWidget);
+    expect(find.text('Mild asthma'), findsWidgets);
+    expect(find.byTooltip('Call Sadia Noor'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Only Sadia Noor may take Zainab home.'),
+      200,
+      scrollable: find.ancestor(of: find.text('Allergic to peanuts'), matching: find.byType(Scrollable)).first,
+    );
+    expect(find.text('Only Sadia Noor may take Zainab home.'), findsOneWidget);
+
+    // From the register too: tap a child's name.
+    Navigator.of(tester.element(find.text('Allergic to peanuts'))).pop();
+    await settle(tester);
+    await tester.pageBack();
+    await settle(tester);
+    await tester.ensureVisible(find.text('Zainab Noor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zainab Noor'));
+    await settle(tester);
+    expect(find.text('Allergic to peanuts'), findsOneWidget);
+  });
 }

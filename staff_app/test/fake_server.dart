@@ -239,6 +239,21 @@ class FakeServer {
           'messages': messages,
         };
     switch ((req.method, path)) {
+      case ('GET', '/classes/g9/health'):
+        return json([
+          {'id': 's3', 'name': 'Zainab Noor', 'allergies': ['peanuts'], 'conditions': 'Mild asthma', 'medications': 'Inhaler in her bag', 'bloodGroup': 'B+', 'firstContact': 'Sadia Noor (mother) 0300 1112223'},
+        ]);
+      case ('GET', '/students/s3/profile'):
+        return json({
+          'student': {'id': 's3', 'firstName': 'Zainab', 'lastName': 'Noor', 'admissionNo': 'A-3', 'className': 'Grade 9', 'dateOfBirth': '2012-05-01'},
+          'health': {'allergies': ['peanuts'], 'bloodGroup': 'B+', 'conditions': 'Mild asthma', 'medications': 'Inhaler in her bag', 'doctorName': null, 'doctorPhone': null},
+          'family': {'guardians': [{'name': 'Sadia Noor', 'relation': 'mother', 'phone': null, 'email': 'x'}]},
+          'contacts': [
+            {'name': 'Sadia Noor', 'relation': 'mother', 'phone': '0300 1112223', 'canCollect': true},
+            {'name': 'Kamal Noor', 'relation': 'grandfather', 'phone': '051 4445556', 'canCollect': false},
+          ],
+          'canEdit': {'details': false, 'health': false, 'contacts': false},
+        });
       case ('GET', '/messages/unread'):
         return json({'count': convRead ? 0 : 1});
       case ('GET', '/conversations'):

@@ -22,6 +22,10 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 |---|---|---|
 | ![](../docs/screenshots/parent-app/18-messages.png) | ![](../docs/screenshots/parent-app/19-chat.png) | ![](../docs/screenshots/parent-app/20-write-to-teacher.png) |
 
+| Profile & health | Health notes | Emergency contacts |
+|---|---|---|
+| ![](../docs/screenshots/parent-app/21-profile.png) | ![](../docs/screenshots/parent-app/22-edit-health.png) | ![](../docs/screenshots/parent-app/23-emergency-contacts.png) |
+
 ## Design
 
 - **The school's own look.** The school's name, logo, motto and brand colour come from the server (`GET /api/auth/config`), so each school sees its own app. The colour is set in the admin settings; there is nothing to change in the app. It is cached, so the app still shows the right branding offline.
@@ -42,6 +46,7 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 - **Class attendance:** the year's attendance % with present / absent / late / leave counts, a month calendar coloured by day, and the days to note with the teacher's remarks
 - **Results:** each child's latest result (grade, score, position in class) and earlier exams; the full report card shows every subject with a bar against the class average, the highest mark, teacher notes, the class teacher's remarks, attendance and how grades work
 - **Syllabus:** how much of each subject has been covered, the next topic, and every topic with the date it was taught
+- **Profile & health:** allergies (one tap for common ones), conditions, medicines at school, blood group and family doctor, which the child's teachers see at once. Emergency contacts in calling order, shared by all the children, each marked whether they may collect the children from school. Official details (date of birth, B-Form, address) are shown and changed by the office
 - **Messages:** write to any teacher of a child (class teacher first). One conversation per teacher and child, shared by both parents; unread badge on the tab; "Sent" / "Seen"; ready-made starts ("My child will be absent tomorrow."); new replies appear while the chat is open; a message alert opens the conversation
 - **School calendar:** holidays, exams, events and parent–teacher meetings
 - **Notice board:** school-wide and class notices, pinned ones first

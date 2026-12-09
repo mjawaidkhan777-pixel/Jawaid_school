@@ -22,6 +22,10 @@ A school management platform for parents, teachers, admins, the accounts office,
 
 ![Messages](docs/screenshots/12-messages.png)
 
+**Student profile: details, health and emergency contacts**
+
+![Student profile](docs/screenshots/13-student-profile.png)
+
 ![Student ID card](docs/screenshots/5-student-id-card.png)
 
 ## What's built
@@ -43,6 +47,7 @@ React + Vite web app for admin and accounts staff (`portal/`):
 
 - **Dashboard:** students, attendance today, fees outstanding and collected, sibling discounts given, canteen sales
 - **Families:** search; new admissions start with a guardian CNIC check so siblings land in the same family; per-family discount override; live fee preview for any month
+- **Student profiles:** official details (name, date of birth, gender, B-Form number, address, previous school), health notes and the family's emergency contacts with who may collect the children; shows when a parent last changed something
 - **Students & ID cards:** issue or replace cards (the old card stops working at once) and print them at standard ID-card size (CR80)
 - **Fee vouchers:** generate a month's vouchers, filter by status, record cash/cheque payments, printable voucher with payment QR
 - **Fee setup:** fee grid by class, which fee types get the sibling discount, classes
@@ -105,6 +110,7 @@ All routes are under `/api`.
 | Notices | `GET /notices`, `POST /notices`, `PATCH /notices/:id` (pin, admin), `DELETE /notices/:id`, `GET /me/notices` |
 | Exams & results | `GET /exams`, `POST /exams`, `GET /exams/:id/progress`, `POST /exams/:id/publish`, `POST /exams/:id/unpublish`, `DELETE /exams/:id`, `GET /classes/:id/exams/:examId`, `POST /classes/:id/exams/:examId/papers`, `DELETE /papers/:id`, `GET /papers/:id/marks`, `PUT /papers/:id/marks`, `PUT /exams/:id/remarks/:studentId` |
 | Messages | `GET /messages/contacts`, `GET /messages/unread`, `GET /conversations?q=` (office sees all), `POST /conversations` (open or start), `GET /conversations/:id`, `POST /conversations/:id/messages` |
+| Student profiles | `GET /students/:id/profile` (parents, office, the child's teachers), `PUT /students/:id/profile/details` (office), `PUT /students/:id/profile/health` and `PUT /students/:id/contacts` (office and parents), `GET /classes/:id/health` (teachers) |
 | Report cards | `GET /students/:id/report-cards`, `GET /students/:id/report-cards/:examId` (parents see published ones only) |
 | Syllabus | `GET /classes/:id/syllabus`, `POST /classes/:id/syllabus`, `PATCH /syllabus/:id`, `DELETE /syllabus/:id`, `GET /students/:id/syllabus` |
 | School calendar | `GET /calendar?from=&to=`, `POST /calendar` (admin), `DELETE /calendar/:id` |
@@ -114,7 +120,7 @@ All routes are under `/api`.
 
 ```
 backend/
-  migrations/*.sql             database schema (001 init … 008 messages)
+  migrations/*.sql             database schema (001 init … 009 profiles)
   src/domain/siblingDiscount.ts discount engine (pure, fully unit-tested)
   src/domain/billing.ts        invoices + payments
   src/domain/wallet.ts         wallet + canteen purchase rules

@@ -20,6 +20,7 @@ import parentRoutes from './routes/parent.js';
 import academicsRoutes from './routes/academics.js';
 import resultsRoutes from './routes/results.js';
 import messageRoutes from './routes/messages.js';
+import profileRoutes from './routes/profiles.js';
 
 export type Role = 'admin' | 'accountant' | 'teacher' | 'parent' | 'canteen' | 'gate';
 
@@ -140,6 +141,7 @@ export async function buildApp(config: AppConfig, db: Db, opts: { logger?: boole
       await api.register(academicsRoutes);
       await api.register(resultsRoutes);
       await api.register(messageRoutes);
+      await api.register(profileRoutes);
     },
     { prefix: '/api' },
   );

@@ -181,4 +181,22 @@ class ParentRepository {
 
   Future<void> sendMessage(String conversationId, String body) =>
       api.post('/conversations/$conversationId/messages', {'body': body});
+
+  // ------------------------------------------------------------ profile
+
+  Future<StudentProfile> profile(String studentId) async => StudentProfile.fromJson(
+    await api.get('/students/$studentId/profile') as Map<String, dynamic>,
+  );
+
+  Future<StudentProfile> saveHealth(String studentId, Health h) async => StudentProfile.fromJson(
+    await api.put('/students/$studentId/profile/health', h.toJson()) as Map<String, dynamic>,
+  );
+
+  Future<StudentProfile> saveContacts(String studentId, List<EmergencyContact> contacts) async =>
+      StudentProfile.fromJson(
+        await api.put('/students/$studentId/contacts', {
+              'contacts': [for (final c in contacts) c.toJson()],
+            })
+            as Map<String, dynamic>,
+      );
 }

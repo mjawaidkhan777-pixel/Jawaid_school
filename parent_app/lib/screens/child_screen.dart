@@ -11,6 +11,7 @@ import 'flows.dart';
 import 'academics_ui.dart';
 import 'attendance_screen.dart';
 import 'homework_screen.dart';
+import 'profile_screen.dart';
 import 'results_screen.dart';
 import 'syllabus_screen.dart';
 import 'wallet_controls_screen.dart';
@@ -114,6 +115,44 @@ class ChildScreen extends StatelessWidget {
                       results: d.results,
                       syllabus: d.syllabus,
                       color: color,
+                    ),
+                    const SectionHeader('Profile'),
+                    Surface(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+                        leading: IconBadge(
+                          d.child.allergies.isEmpty
+                              ? Icons.badge_outlined
+                              : Icons.health_and_safety_rounded,
+                          color: d.child.allergies.isEmpty
+                              ? AppColors.info
+                              : AppColors.danger,
+                        ),
+                        title: const Text(
+                          'Profile & health',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: const Text(
+                          'Health notes, emergency contacts, details',
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.faint,
+                        ),
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ProfileScreen(
+                                childId: childId,
+                                color: color,
+                                photoPath: d.child.photoPath,
+                              ),
+                            ),
+                          );
+                          await reload();
+                        },
+                      ),
                     ),
                     SectionHeader(
                       'Homework due',

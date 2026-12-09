@@ -21,6 +21,7 @@ import SchoolCalendar from './pages/SchoolCalendar';
 import NoticeBoard from './pages/NoticeBoard';
 import Grading from './pages/Grading';
 import Messages from './pages/Messages';
+import StudentProfile from './pages/StudentProfile';
 import ReportCards from './pages/ReportCards';
 import './styles.css';
 
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="families" element={<Families />} />
           <Route path="families/:id" element={<FamilyDetail />} />
           <Route path="students" element={<Students />} />
+          <Route path="students/:id" element={<StudentProfile />} />
           <Route path="students/:id/card" element={<StudentCard />} />
           <Route path="billing" element={<Billing />} />
           <Route path="vouchers/:id" element={<Voucher />} />

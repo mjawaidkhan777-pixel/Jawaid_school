@@ -6,6 +6,7 @@ import '../core/format.dart';
 import '../core/teaching.dart';
 import '../widgets/common.dart';
 import 'marks_screen.dart';
+import 'student_profile.dart';
 
 const _statuses = ['present', 'late', 'absent', 'leave'];
 const _long = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'leave': 'Leave'};
@@ -27,6 +28,13 @@ class ClassScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text(cls.name),
           actions: [
+            IconButton(
+              tooltip: 'Health notes',
+              icon: const Icon(Icons.health_and_safety_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => ClassHealthScreen(classId: cls.id, className: cls.name)),
+              ),
+            ),
             IconButton(
               tooltip: 'Send a notice to parents',
               icon: const Icon(Icons.campaign_outlined),
@@ -290,17 +298,25 @@ class _StudentRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: color.withValues(alpha: 0.14),
-            child: Text(s.initials, style: TextStyle(color: color, fontWeight: FontWeight.w800)),
-          ),
-          const SizedBox(width: 12),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-              Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black54, fontSize: 13)),
-            ]),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => showStudentProfile(context, s.id),
+              child: Row(children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: color.withValues(alpha: 0.14),
+                  child: Text(s.initials, style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                  ]),
+                ),
+              ]),
+            ),
           ),
           if (status != null && status != 'present')
             IconButton(tooltip: 'Add a note', onPressed: onNote, icon: const Icon(Icons.sticky_note_2_outlined, size: 22)),

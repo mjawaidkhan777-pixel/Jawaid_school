@@ -975,3 +975,76 @@ describe('parent–teacher messages', () => {
     expect((await call('GET', `/conversations/${ids.conv}`, 'parent')).body.canReply).toBe(true);
   });
 });
+
+describe('student profiles', () => {
+  it('lets the office keep the official details', async () => {
+    const bad = await call('PUT', `/students/${ids.ahmed}/profile/details`, 'admin', {
+      firstName: 'Ahmed', lastName: 'Khan', dateOfBirth: '2012-03-14', gender: 'male', bFormNo: '123', homeAddress: null, previousSchool: null,
+    });
+    expect(bad.status).toBe(400);
+    const r = await call('PUT', `/students/${ids.ahmed}/profile/details`, 'admin', {
+      firstName: 'Ahmed', lastName: 'Khan', dateOfBirth: '2012-03-14', gender: 'male', bFormNo: '35202-1111111-1',
+      homeAddress: ' House 12, Street 4, F-7/2, Islamabad ', previousSchool: '',
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.student).toMatchObject({ gender: 'male', bFormNo: '35202-1111111-1', homeAddress: 'House 12, Street 4, F-7/2, Islamabad', previousSchool: null, className: 'Grade 9' });
+    expect(r.body.canEdit).toEqual({ details: true, health: true, contacts: true });
+    // Parents and teachers cannot change official details.
+    expect((await call('PUT', `/students/${ids.ahmed}/profile/details`, 'parent', { firstName: 'X' })).status).toBe(403);
+    expect((await call('PUT', `/students/${ids.ahmed}/profile/details`, 'teacher', { firstName: 'X' })).status).toBe(403);
+  });
+
+  it('lets parents keep health notes up to date', async () => {
+    const r = await call('PUT', `/students/${ids.ahmed}/profile/health`, 'parent', {
+      allergies: ['Peanuts', 'peanuts', 'Dust'], bloodGroup: 'B+', conditions: 'Mild asthma, uses an inhaler before sport.',
+      medications: '', doctorName: 'Dr. Sana Malik', doctorPhone: '0300 1234567',
+    });
+    expect(r.status).toBe(200);
+    expect(r.body.health).toEqual({
+      allergies: ['peanuts', 'dust'], bloodGroup: 'B+', conditions: 'Mild asthma, uses an inhaler before sport.',
+      medications: null, doctorName: 'Dr. Sana Malik', doctorPhone: '0300 1234567',
+    });
+    expect(r.body.updated).toMatchObject({ by: 'parent', byParent: true });
+    expect(r.body.canEdit).toEqual({ details: false, health: true, contacts: true });
+    expect((await call('PUT', `/students/${ids.ahmed}/profile/health`, 'parent', { allergies: [], bloodGroup: 'C+', conditions: null, medications: null, doctorName: null, doctorPhone: null })).status).toBe(400);
+    expect((await call('PUT', `/students/${ids.ahmed}/profile/health`, 'parent', { allergies: [], bloodGroup: null, conditions: null, medications: null, doctorName: null, doctorPhone: 'call me' })).status).toBe(400);
+    // Another family's child.
+    expect((await call('PUT', `/students/${ids.zara}/profile/health`, 'parent', { allergies: [], bloodGroup: null, conditions: null, medications: null, doctorName: null, doctorPhone: null })).status).toBe(404);
+    const log = await db.query(`SELECT actor_id FROM audit_log WHERE action = 'student.health' AND entity_id = $1`, [ids.ahmed]);
+    expect(log.rows.map((x) => x.actor_id)).toEqual([ids.parent]);
+  });
+
+  it('keeps one emergency contact list for all the brothers and sisters', async () => {
+    const contacts = [
+      { name: 'Imran Khan', relation: 'father', phone: '+92 300 1234567', canCollect: true },
+      { name: 'Asad Khan', relation: 'uncle', phone: '0321-7654321', canCollect: true },
+      { name: 'Nasreen Bibi', relation: 'grandmother', phone: '051 2345678' },
+    ];
+    expect((await call('PUT', `/students/${ids.ahmed}/contacts`, 'parent', { contacts: [{ name: 'A', relation: 'x', phone: '1' }] })).status).toBe(400);
+    const r = await call('PUT', `/students/${ids.ahmed}/contacts`, 'parent', { contacts });
+    expect(r.status).toBe(200);
+    expect(r.body.contacts.map((c: any) => [c.name, c.canCollect])).toEqual([['Imran Khan', true], ['Asad Khan', true], ['Nasreen Bibi', false]]);
+    // Sara is in the same family, so she has the same contacts.
+    const sara = await call('GET', `/students/${ids.sara}/profile`, 'parent');
+    expect(sara.body.contacts.map((c: any) => c.name)).toEqual(['Imran Khan', 'Asad Khan', 'Nasreen Bibi']);
+    expect(sara.body.family).toMatchObject({ guardianName: 'Imran Khan', familyCode: 'FAM-001' });
+    expect((await call('PUT', `/students/${ids.ahmed}/contacts`, 'teacher', { contacts })).status).toBe(403);
+  });
+
+  it('shows teachers the profiles and health notes of their own classes only', async () => {
+    const own = await call('GET', `/students/${ids.ahmed}/profile`, 'teacher');
+    expect(own.status).toBe(200);
+    expect(own.body.canEdit).toEqual({ details: false, health: false, contacts: false });
+    expect(own.body.health.allergies).toEqual(['peanuts', 'dust']);
+    expect((await call('GET', `/students/${ids.bilal}/profile`, 'teacher')).status).toBe(403);
+    expect((await call('GET', `/students/${ids.zara}/profile`, 'parent')).status).toBe(404);
+
+    const health = await call('GET', `/classes/${ids.g9}/health`, 'teacher');
+    expect(health.status).toBe(200);
+    expect(health.body).toEqual([expect.objectContaining({
+      name: 'Ahmed Khan', allergies: ['peanuts', 'dust'], conditions: 'Mild asthma, uses an inhaler before sport.',
+      bloodGroup: 'B+', firstContact: 'Imran Khan (father) +92 300 1234567',
+    })]);
+    expect((await call('GET', `/classes/${ids.g2}/health`, 'teacher')).status).toBe(403);
+  });
+});

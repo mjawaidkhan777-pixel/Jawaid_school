@@ -998,3 +998,126 @@ class ChildTeachers {
     }).toList(),
   );
 }
+
+// ------------------------------------------------------------ profile
+
+class EmergencyContact {
+  EmergencyContact({required this.name, required this.relation, required this.phone, required this.canCollect});
+  String name;
+  String relation;
+  String phone;
+  bool canCollect;
+
+  factory EmergencyContact.fromJson(Map<String, dynamic> j) => EmergencyContact(
+    name: j['name'] as String,
+    relation: j['relation'] as String,
+    phone: j['phone'] as String,
+    canCollect: j['canCollect'] as bool? ?? false,
+  );
+
+  Map<String, dynamic> toJson() => {'name': name, 'relation': relation, 'phone': phone, 'canCollect': canCollect};
+}
+
+class Health {
+  Health({
+    required this.allergies,
+    this.bloodGroup,
+    this.conditions,
+    this.medications,
+    this.doctorName,
+    this.doctorPhone,
+  });
+  final List<String> allergies;
+  final String? bloodGroup;
+  final String? conditions;
+  final String? medications;
+  final String? doctorName;
+  final String? doctorPhone;
+
+  bool get isEmpty =>
+      allergies.isEmpty && bloodGroup == null && conditions == null && medications == null && doctorName == null;
+
+  factory Health.fromJson(Map<String, dynamic> j) => Health(
+    allergies: _strings(j['allergies']),
+    bloodGroup: j['bloodGroup'] as String?,
+    conditions: j['conditions'] as String?,
+    medications: j['medications'] as String?,
+    doctorName: j['doctorName'] as String?,
+    doctorPhone: j['doctorPhone'] as String?,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'allergies': allergies,
+    'bloodGroup': bloodGroup,
+    'conditions': conditions,
+    'medications': medications,
+    'doctorName': doctorName,
+    'doctorPhone': doctorPhone,
+  };
+}
+
+class StudentProfile {
+  StudentProfile({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    required this.admissionNo,
+    required this.className,
+    required this.dateOfBirth,
+    required this.admittedOn,
+    required this.gender,
+    required this.bFormNo,
+    required this.homeAddress,
+    required this.previousSchool,
+    required this.health,
+    required this.contacts,
+    required this.updatedAt,
+    required this.updatedBy,
+    required this.canEditHealth,
+    required this.canEditContacts,
+  });
+  final String id;
+  final String firstName;
+  final String lastName;
+  final String admissionNo;
+  final String? className;
+  final String dateOfBirth;
+  final String admittedOn;
+  final String? gender;
+  final String? bFormNo;
+  final String? homeAddress;
+  final String? previousSchool;
+  final Health health;
+  final List<EmergencyContact> contacts;
+  final DateTime? updatedAt;
+  final String? updatedBy;
+  final bool canEditHealth;
+  final bool canEditContacts;
+
+  String get name => '$firstName $lastName';
+
+  factory StudentProfile.fromJson(Map<String, dynamic> j) {
+    final s = j['student'] as Map<String, dynamic>;
+    final u = j['updated'] as Map<String, dynamic>?;
+    final can = j['canEdit'] as Map<String, dynamic>;
+    return StudentProfile(
+      id: s['id'] as String,
+      firstName: s['firstName'] as String,
+      lastName: s['lastName'] as String,
+      admissionNo: s['admissionNo'] as String,
+      className: s['className'] as String?,
+      dateOfBirth: s['dateOfBirth'] as String,
+      admittedOn: s['admittedOn'] as String,
+      gender: s['gender'] as String?,
+      bFormNo: s['bFormNo'] as String?,
+      homeAddress: s['homeAddress'] as String?,
+      previousSchool: s['previousSchool'] as String?,
+      health: Health.fromJson(j['health'] as Map<String, dynamic>),
+      contacts: [for (final c in j['contacts'] as List) EmergencyContact.fromJson(c as Map<String, dynamic>)],
+      updatedAt: _date(u?['at']),
+      updatedBy: u?['by'] as String?,
+      canEditHealth: can['health'] as bool? ?? false,
+      canEditContacts: can['contacts'] as bool? ?? false,
+    );
+  }
+}
