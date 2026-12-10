@@ -5,6 +5,7 @@ import 'package:parent_app/api/parent_repository.dart';
 import 'package:parent_app/app.dart';
 import 'package:parent_app/l10n/l10n.dart';
 import 'package:parent_app/state/session.dart';
+import 'package:parent_app/widgets/common.dart';
 
 import 'fake_server.dart';
 
@@ -252,7 +253,7 @@ void main() {
   testWidgets('results: latest card, then the full report card', (
     tester,
   ) async {
-    await startApp(tester, signedIn: true);
+    final server = await startApp(tester, signedIn: true);
     await tester.ensureVisible(find.text('Results').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Results').first);
@@ -274,6 +275,18 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     expect(find.text('— Ayesha Malik'), findsOneWidget);
+
+    // The PDF opens in the phone's viewer through a short-lived link.
+    Uri? opened;
+    openExternal = (uri) async {
+      opened = uri;
+      return true;
+    };
+    await tester.tap(find.byTooltip('Download PDF'));
+    await tester.pumpAndSettle();
+    expect(opened?.path, '/api/report-cards/pdf');
+    expect(opened?.queryParameters['token'], 'abc.def');
+    expect(server.requests.where((r) => r.method == 'POST' && r.url.path.endsWith('/pdf-link')), hasLength(1));
   });
 
   testWidgets('syllabus: progress per subject, topics on tap', (tester) async {

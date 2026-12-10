@@ -362,6 +362,22 @@ class ReportCardScreen extends StatefulWidget {
 
 class _ReportCardScreenState extends State<ReportCardScreen> {
   Future<ReportCard>? _data;
+  bool _opening = false;
+
+  /// Opens the report card as a PDF in the phone's viewer, where it can be saved, shared or printed.
+  Future<void> _openPdf() async {
+    setState(() => _opening = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final uri = await AppScope.of(context).repo.reportCardPdf(widget.child.id, widget.examId);
+      final ok = await openExternal(uri);
+      if (!ok) messenger.showSnackBar(SnackBar(content: Text(tr('Could not open the PDF. Please try again.'))));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -372,7 +388,16 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Report card'))),
+    appBar: AppBar(
+      title: Text(tr('Report card')),
+      actions: [
+        IconButton(
+          tooltip: tr('Download PDF'),
+          onPressed: _opening ? null : _openPdf,
+          icon: const Icon(Icons.picture_as_pdf_outlined),
+        ),
+      ],
+    ),
     body: FutureBuilder<ReportCard>(
       future: _data,
       builder: (context, snap) {
@@ -398,6 +423,33 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
           padding: const EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 40),
           children: [
             _Header(r: r, child: widget.child, color: widget.color),
+            const SizedBox(height: Gap.md),
+            Surface(
+              onTap: _opening ? null : _openPdf,
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  IconBadge(Icons.picture_as_pdf_rounded, color: widget.color),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(tr('Download PDF'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr('The printed report card, to save, share or print'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  _opening
+                      ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : Icon(Icons.download_rounded, color: widget.color),
+                ],
+              ),
+            ),
             SectionHeader(tr('Subjects')),
             Surface(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),

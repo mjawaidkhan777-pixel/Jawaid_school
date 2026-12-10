@@ -1263,3 +1263,47 @@ describe('timetable', () => {
     expect(t.body.slots.map((s: { weekday: number }) => s.weekday)).toEqual([1, 1]);
   });
 });
+
+describe('report card PDF', () => {
+  it('gives the parent a short-lived link to the PDF, which is no sign-in token', async () => {
+    const link = await call('POST', `/students/${ids.ahmed}/report-cards/${ids.exam}/pdf-link`, 'parent');
+    expect(link.status).toBe(200);
+    expect(link.body.fileName).toMatch(/^Ahmed .* - First term report card\.pdf$/);
+    expect(link.body.url).toMatch(/^\/api\/report-cards\/pdf\?token=/);
+
+    const pdf = await app.inject({ method: 'GET', url: link.body.url });
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect(pdf.headers['content-disposition']).toMatch(/^inline; filename="Ahmed .* - First term report card\.pdf"$/);
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    const asDownload = await app.inject({ method: 'GET', url: `${link.body.url}&download=1` });
+    expect(asDownload.headers['content-disposition']).toMatch(/^attachment;/);
+
+    // The link token cannot be used to sign in, and a changed token is refused.
+    const token = new URL(link.body.url, 'http://x').searchParams.get('token')!;
+    const asBearer = await app.inject({ method: 'GET', url: '/api/me/children', headers: { authorization: `Bearer ${token}` } });
+    expect(asBearer.statusCode).toBe(401);
+    const forged = await app.inject({ method: 'GET', url: `/api/report-cards/pdf?token=${token.slice(0, -2)}xx` });
+    expect(forged.statusCode).toBe(410);
+    expect(forged.json().message).toBe('This link has expired. Open the report card in the app again.');
+  });
+
+  it('only for children the parent may see, and only once published', async () => {
+    expect((await call('POST', `/students/${ids.ahmed}/report-cards/${ids.exam}/pdf-link`, 'otherParent')).status).toBe(404);
+    const link = await call('POST', `/students/${ids.ahmed}/report-cards/${ids.exam}/pdf-link`, 'parent');
+    // Unpublishing stops a link that was already given out.
+    await call('POST', `/exams/${ids.exam}/unpublish`, 'admin');
+    expect((await app.inject({ method: 'GET', url: link.body.url })).statusCode).toBe(404);
+    expect((await call('POST', `/students/${ids.ahmed}/report-cards/${ids.exam}/pdf-link`, 'parent')).status).toBe(404);
+    await call('POST', `/exams/${ids.exam}/publish`, 'admin');
+  });
+
+  it('gives the office a whole class in one PDF', async () => {
+    const r = await app.inject({ method: 'GET', url: `/api/exams/${ids.exam}/classes/${ids.g9}/report-cards.pdf`, headers: { authorization: `Bearer ${tokens.admin}` } });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-disposition']).toBe('attachment; filename="Grade 9 - First term report cards.pdf"');
+    expect(r.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    const asParent = await app.inject({ method: 'GET', url: `/api/exams/${ids.exam}/classes/${ids.g9}/report-cards.pdf`, headers: { authorization: `Bearer ${tokens.parent}` } });
+    expect(asParent.statusCode).toBe(403);
+  });
+});

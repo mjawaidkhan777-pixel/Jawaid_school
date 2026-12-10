@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../ui/kit.dart';
@@ -168,3 +169,7 @@ Future<bool> confirm(
   );
   return ok ?? false;
 }
+
+
+/// Opens a link outside the app (browser, PDF viewer). Tests replace it to see what was opened.
+Future<bool> Function(Uri) openExternal = (uri) => launchUrl(uri, mode: LaunchMode.externalApplication);

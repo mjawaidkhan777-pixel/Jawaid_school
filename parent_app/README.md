@@ -24,6 +24,10 @@ Timetable: what is on now and next, then the week day by day (in English and Urd
 |---|---|---|
 | ![](../docs/screenshots/parent-app/15-results.png) | ![](../docs/screenshots/parent-app/16-report-card.png) | ![](../docs/screenshots/parent-app/17-syllabus.png) |
 
+| Report card: Download PDF | The PDF |
+|---|---|
+| ![](../docs/screenshots/parent-app/33-report-card-pdf.png) | ![](../docs/screenshots/19-report-card-pdf.png) |
+
 | Messages | Talking to a teacher | Write to a teacher |
 |---|---|---|
 | ![](../docs/screenshots/parent-app/18-messages.png) | ![](../docs/screenshots/parent-app/19-chat.png) | ![](../docs/screenshots/parent-app/20-write-to-teacher.png) |
@@ -63,7 +67,7 @@ In Urdu: the same app, right to left
 - **Lost card:** block it instantly; it stops working at the gate, bus and canteen
 - **Homework:** what is due, grouped by day ("Due today", "Due tomorrow", …), per child or all children; last week's work stays visible
 - **Class attendance:** the year's attendance % with present / absent / late / leave counts, a month calendar coloured by day, and the days to note with the teacher's remarks
-- **Results:** each child's latest result (grade, score, position in class) and earlier exams; the full report card shows every subject with a bar against the class average, the highest mark, teacher notes, the class teacher's remarks, attendance and how grades work
+- **Results:** each child's latest result (grade, score, position in class) and earlier exams; the full report card shows every subject with a bar against the class average, the highest mark, teacher notes, the class teacher's remarks, attendance and how grades work; **Download PDF** opens the printed report card in the phone's PDF viewer to save, share (e.g. on WhatsApp) or print
 - **Timetable:** on Home and on each child's page ("Now: Biology · until 9:20"). A card shows the lesson now with a progress bar and what is next, or when school starts, or that it is over and what the next school day begins with. Below, one tab per school day (swipe between them), opening on today: each period with its times, subject, teacher and room; breaks with their length; finished lessons fade; holidays from the school calendar are marked
 - **Syllabus:** how much of each subject has been covered, the next topic, and every topic with the date it was taught
 - **Profile & health:** allergies (one tap for common ones), conditions, medicines at school, blood group and family doctor, which the child's teachers see at once. Emergency contacts in calling order, shared by all the children, each marked whether they may collect the children from school. Official details (date of birth, B-Form, address) are shown and changed by the office
@@ -108,4 +112,3 @@ Every piece of text on screen goes through `tr('English text', [args])` (`lib/l1
 ## Not done yet
 
 - Push notifications (Firebase): the backend already stores device tokens (`POST /api/me/devices`) and keeps an outbox of alerts; the app needs a Firebase project to register for them.
-- Timetable; downloading the report card as a PDF.

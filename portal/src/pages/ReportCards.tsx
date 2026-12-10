@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError } from '../lib/api';
-import { useLoad } from '../lib/hooks';
+import { useAction, useLoad } from '../lib/hooks';
 import { dateLabel } from '../lib/format';
 import { Alert, Loading } from '../components/ui';
 
@@ -60,6 +60,7 @@ export default function ReportCards() {
     const branding = await api.get<Branding>('/settings/school').catch(() => null);
     return { sheet, cards, branding };
   }, [examId, classId]);
+  const pdf = useAction();
 
   if (data.loading && !data.data) return <Loading />;
   if (data.error || !data.data) return <Alert>{data.error}</Alert>;
@@ -72,8 +73,17 @@ export default function ReportCards() {
         <Link to="/exams" className="btn btn-ghost">← Exams</Link>
         <span className="muted">{sheet.className} · {sheet.exam.name} · {cards.length} report card{cards.length === 1 ? '' : 's'}</span>
         <span style={{ flex: 1 }} />
+        <button
+          className="btn"
+          onClick={() => void pdf.run(() => api.download(`/exams/${examId}/classes/${classId}/report-cards.pdf`, 'report-cards.pdf'))}
+          disabled={!cards.length || pdf.busy}
+          title="One PDF with every card, to save or email"
+        >
+          {pdf.busy ? 'Making PDF…' : 'Download PDF'}
+        </button>
         <button className="btn btn-primary" onClick={() => window.print()} disabled={!cards.length}>Print all</button>
       </div>
+      {pdf.error && <div className="no-print"><Alert>{pdf.error}</Alert></div>}
       {cards.length === 0 && <Alert kind="info">No marks have been entered for this class yet.</Alert>}
       {cards.length > 0 && !cards[0].exam.published && (
         <div className="no-print"><Alert kind="info">Draft: these results are not published yet, so parents cannot see them.</Alert></div>

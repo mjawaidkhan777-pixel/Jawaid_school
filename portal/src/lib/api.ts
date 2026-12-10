@@ -72,6 +72,23 @@ export const api = {
     if (!res.ok) throw new ApiError(res.status, 'image', 'Could not load image');
     return URL.createObjectURL(await res.blob());
   },
+  /** Downloads an authenticated file (e.g. a PDF) under the name the server gives it. */
+  async download(path: string, fallbackName: string): Promise<void> {
+    const res = await fetch(`/api${path}`, { headers: { authorization: `Bearer ${session.token}` } });
+    if (!res.ok) {
+      const data = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
+      throw new ApiError(res.status, data?.error ?? 'download', data?.message ?? 'Could not download the file');
+    }
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName;
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  },
 };
 
 /** Builds a query string, skipping empty values. */

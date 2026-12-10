@@ -444,4 +444,7 @@ const urdu = <String, String>{
   '{0} min': '{0} منٹ',
   'Lunch break': 'کھانے کا وقفہ',
   'Assembly': 'اسمبلی',
+  'Download PDF': 'PDF ڈاؤن لوڈ کریں',
+  'The printed report card, to save, share or print': 'چھپا ہوا رپورٹ کارڈ، محفوظ کرنے، بھیجنے یا پرنٹ کرنے کے لیے',
+  'Could not open the PDF. Please try again.': 'PDF نہیں کھل سکی۔ براہِ کرم دوبارہ کوشش کریں۔',
 };

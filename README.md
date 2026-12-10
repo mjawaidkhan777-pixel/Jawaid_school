@@ -24,6 +24,10 @@ A school management platform for parents, teachers, admins, the accounts office,
 |---|---|
 | ![Timetable](docs/screenshots/16-timetable.png) | ![Lesson](docs/screenshots/17-timetable-lesson.png) |
 
+**Report card as a PDF: parents download it from the app; the office downloads a whole class as one file**
+
+<img src="docs/screenshots/19-report-card-pdf.png" width="480" alt="Report card PDF">
+
 | Parent: what is on now, day by day | Teacher: lesson now and next on the home screen | Teacher: my week |
 |---|---|---|
 | ![](docs/screenshots/parent-app/31-timetable.png) | ![](docs/screenshots/staff-app/24-teacher-timetable-home.png) | ![](docs/screenshots/staff-app/25-my-timetable.png) |
@@ -76,7 +80,7 @@ React + Vite web app for admin and accounts staff (`portal/`):
 - **Fee vouchers:** generate a month's vouchers, filter by status, record cash/cheque payments, printable voucher with payment QR
 - **Fee setup:** fee grid by class, which fee types get the sibling discount, classes
 - **Sibling discount:** the full rule editor with a live 4-child example and history
-- **Exams & results:** create exams, see marking progress class by class, publish results to parents (or unpublish to correct), and print report cards for a whole class (one A4 page each, with the school logo and signature lines)
+- **Exams & results:** create exams, see marking progress class by class, publish results to parents (or unpublish to correct), and print report cards for a whole class (one A4 page each, with the school logo and signature lines) or download the whole class as one PDF
 - **Classes & teachers:** who teaches each class and who is the class teacher (ticks and one radio button), add a teacher account, and a warning for any class without a class teacher
 - **Timetable:** set the bell times once (day by day, with breaks), then click any period of a class to set the subject, teacher and room. Teachers busy in another class at that time are shown as busy, "Copy a day" fills the week fast, "By teacher" shows anyone's week, "Tell parents" sends the class an alert, and Print gives a clean page for the classroom wall
 - **Grading scale:** start from the Pakistani board scale (A1 from 80%, pass 33%) or set the school's own grades and pass mark; problems are shown while typing and a "Try it" box shows the grade for any score
@@ -138,7 +142,7 @@ All routes are under `/api`.
 | Messages | `GET /messages/contacts`, `GET /messages/unread`, `GET /conversations?q=` (office sees all), `POST /conversations` (open or start), `GET /conversations/:id`, `POST /conversations/:id/messages` |
 | Student profiles | `GET /students/:id/profile` (parents, office, the child's teachers), `PUT /students/:id/profile/details` (office), `PUT /students/:id/profile/health` and `PUT /students/:id/contacts` (office and parents), `GET /classes/:id/health` (teachers) |
 | Help centre | `GET /help?audience=&all=` (each person sees their own role's guides), `POST /help/:key/feedback`, `PUT /help/builtin/:slug` (own video, hide), `POST /help/guides`, `PUT /help/guides/:id`, `DELETE /help/guides/:id` (office); videos at `/media/help/*.mp4` |
-| Report cards | `GET /students/:id/report-cards`, `GET /students/:id/report-cards/:examId` (parents see published ones only) |
+| Report cards | `GET /students/:id/report-cards`, `GET /students/:id/report-cards/:examId` (parents see published ones only); `POST /students/:id/report-cards/:examId/pdf-link` gives a 10-minute signed link to `GET /report-cards/pdf?token=` (A4 PDF, access re-checked on open); `GET /exams/:examId/classes/:classId/report-cards.pdf` (office, whole class) |
 | Syllabus | `GET /classes/:id/syllabus`, `POST /classes/:id/syllabus`, `PATCH /syllabus/:id`, `DELETE /syllabus/:id`, `GET /students/:id/syllabus` |
 | Timetable | `GET /timetable/bells`, `PUT /timetable/bells` (office), `GET /timetable/classes`, `GET /timetable/subjects`, `GET /classes/:id/timetable`, `PUT /classes/:id/timetable/:weekday/:period`, `DELETE /classes/:id/timetable/:weekday/:period`, `POST /classes/:id/timetable/copy-day`, `POST /classes/:id/timetable/notify`, `GET /teacher/timetable` (`?userId=` for the office), `GET /students/:id/timetable` |
 | School calendar | `GET /calendar?from=&to=`, `POST /calendar` (admin), `DELETE /calendar/:id` |
@@ -155,6 +159,9 @@ backend/
   src/domain/results.ts        grades, totals and class positions
   src/domain/helpGuides.ts     the built-in help guides
   src/lib/cardToken.ts         QR card signing / verification
+  src/lib/linkToken.ts         short-lived signed download links
+  src/lib/reportCardPdf.ts     report card PDF (A4, same layout as the printed card)
+  assets/fonts/*               fonts embedded in PDFs (OFL)
   src/routes/*                 HTTP API
   test/*                       unit + end-to-end tests
   media/help/*.mp4             help videos (screen recordings, about 30 seconds each)
@@ -171,4 +178,4 @@ docs/screenshots/              screenshots used in this README
 - Push worker delivering the `notifications` outbox via FCM, SMS or WhatsApp
 - Push notifications through Firebase
 - Student photo upload; bulk import of students from Excel
-- Academics: report card PDF download in the parent app; substitute teachers when a teacher is away; transport GPS; HR and payroll
+- Academics: substitute teachers when a teacher is away; transport GPS; HR and payroll

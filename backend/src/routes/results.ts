@@ -1,8 +1,10 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { withTx } from '../db/pool.js';
 import { audit } from '../lib/events.js';
-import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, HttpError, notFound } from '../lib/errors.js';
+import { signLink, verifyLink } from '../lib/linkToken.js';
+import { reportCardsPdf, type Letterhead } from '../lib/reportCardPdf.js';
 import type { AuthUser } from '../app.js';
 import { classResults, DEFAULT_PASS_PERCENT, DEFAULT_SCALE, ordinal, scaleProblem, type GradeBand, type Grading, type Mark, type Paper } from '../domain/results.js';
 
@@ -397,12 +399,11 @@ export default async function resultsRoutes(app: FastifyInstance) {
     return cards;
   });
 
-  /** The full report card for one exam. */
-  app.get('/students/:id/report-cards/:examId', anyone, async (req) => {
-    const { id, examId } = z.object({ id: z.uuid(), examId: z.uuid() }).parse(req.params);
-    await app.assertStudentAccess(req.user, id);
-    const exam = await getExam(req.user.schoolId, examId);
-    if (req.user.role === 'parent' && !exam.published_at) throw notFound('Report card');
+  /** One student's report card for one exam, if [user] may see it. */
+  async function reportCard(user: AuthUser, id: string, examId: string) {
+    await app.assertStudentAccess(user, id);
+    const exam = await getExam(user.schoolId, examId);
+    if (user.role === 'parent' && !exam.published_at) throw notFound('Report card');
     const st = await app.db.query<{ name: string; first_name: string; admission_no: string; photo_url: string | null; class_id: string; date_of_birth: string; family_id: string }>(
       `SELECT first_name || ' ' || last_name AS name, first_name, admission_no, photo_url, class_id, date_of_birth::text AS date_of_birth, family_id
          FROM students WHERE id = $1`,
@@ -415,7 +416,7 @@ export default async function resultsRoutes(app: FastifyInstance) {
       [id, examId],
     );
     const classId = sat.rows[0]?.class_id ?? s.class_id;
-    const sheet = await classSheet(req.user.schoolId, examId, classId);
+    const sheet = await classSheet(user.schoolId, examId, classId);
     const r = sheet.results.find((x) => x.studentId === id);
     if (!r || r.maxMarks === 0) throw notFound('Report card');
     const meta = await app.db.query<{ class_name: string; class_teacher: string | null; remark: string | null; remark_by: string | null; school: string; motto: string | null }>(
@@ -460,6 +461,74 @@ export default async function resultsRoutes(app: FastifyInstance) {
       gradingScale: sheet.grading.scale,
       passPercent: sheet.grading.passPercent,
     };
+  }
+
+  /** The full report card for one exam. */
+  app.get('/students/:id/report-cards/:examId', anyone, async (req) => {
+    const { id, examId } = z.object({ id: z.uuid(), examId: z.uuid() }).parse(req.params);
+    return reportCard(req.user, id, examId);
+  });
+
+  async function letterhead(schoolId: string): Promise<Letterhead> {
+    const { rows } = await app.db.query<{ logo: Buffer | null; logo_type: string | null; brand_color: string; phone: string | null; email: string | null; address: string | null }>(
+      'SELECT logo, logo_type, brand_color, phone, email, address FROM schools WHERE id = $1',
+      [schoolId],
+    );
+    const s = rows[0];
+    return { logo: s.logo, logoType: s.logo_type, brandColor: s.brand_color, phone: s.phone, email: s.email, address: s.address };
+  }
+
+  const pdfName = (text: string) => text.replace(/[^\w .,()-]+/g, '').replace(/\s+/g, ' ').trim() || 'report-card';
+  const sendPdf = (reply: FastifyReply, pdf: Buffer, name: string, download: boolean) =>
+    reply
+      .type('application/pdf')
+      .header('content-disposition', `${download ? 'attachment' : 'inline'}; filename="${pdfName(name)}.pdf"`)
+      .header('cache-control', 'private, no-store')
+      .send(pdf);
+
+  /**
+   * A link to the report card as a PDF, valid for 10 minutes. The parent app opens it in the phone's
+   * PDF viewer (save, share on WhatsApp, print), which cannot send the sign-in token itself.
+   */
+  app.post('/students/:id/report-cards/:examId/pdf-link', anyone, async (req) => {
+    const { id, examId } = z.object({ id: z.uuid(), examId: z.uuid() }).parse(req.params);
+    const card = await reportCard(req.user, id, examId); // checks access now
+    const token = signLink(app.config.jwtSecret, 'report-card', { u: req.user.sub, s: req.user.schoolId, r: req.user.role, st: id, ex: examId }, 600);
+    return { url: `/api/report-cards/pdf?token=${token}`, fileName: `${pdfName(`${card.student.name} - ${card.exam.name} report card`)}.pdf`, expiresInSeconds: 600 };
+  });
+
+  /** The PDF behind a link from pdf-link. No sign-in: the link itself is the permission. */
+  app.get('/report-cards/pdf', async (req, reply) => {
+    const { token, download } = z.object({ token: z.string().max(2000), download: z.string().optional() }).parse(req.query);
+    const t = verifyLink<{ u: string; s: string; r: AuthUser['role']; st: string; ex: string }>(app.config.jwtSecret, 'report-card', token);
+    if (!t) throw new HttpError(410, 'link_expired', 'This link has expired. Open the report card in the app again.');
+    // Access is checked again, so a link stops working if the parent is unlinked or the result unpublished.
+    const card = await reportCard({ sub: t.u, schoolId: t.s, role: t.r }, t.st, t.ex);
+    const pdf = await reportCardsPdf([card], await letterhead(t.s));
+    return sendPdf(reply, pdf, `${card.student.name} - ${card.exam.name} report card`, download === '1');
+  });
+
+  /** Every report card of a class in one PDF (one page each), for the office to save or send. */
+  app.get('/exams/:examId/classes/:classId/report-cards.pdf', admin, async (req, reply) => {
+    const { examId, classId } = z.object({ examId: z.uuid(), classId: z.uuid() }).parse(req.params);
+    const exam = await getExam(req.user.schoolId, examId);
+    const { rows } = await app.db.query<{ id: string; name: string }>(
+      `SELECT DISTINCT s.id, s.first_name || ' ' || s.last_name AS name
+         FROM exam_marks m JOIN exam_papers p ON p.id = m.paper_id JOIN students s ON s.id = m.student_id
+        WHERE p.exam_id = $1 AND p.class_id = $2 AND s.school_id = $3 ORDER BY name`,
+      [examId, classId, req.user.schoolId],
+    );
+    const cards = [];
+    for (const s of rows) {
+      try {
+        cards.push(await reportCard(req.user, s.id, examId));
+      } catch (e) {
+        if (!(e instanceof HttpError && e.statusCode === 404)) throw e;
+      }
+    }
+    if (!cards.length) throw notFound('Report cards');
+    const pdf = await reportCardsPdf(cards, await letterhead(req.user.schoolId));
+    return sendPdf(reply, pdf, `${cards[0].student.className} - ${exam.name} report cards`, true);
   });
 
   // ------------------------------------------------------------ grading scale

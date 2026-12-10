@@ -307,6 +307,8 @@ class FakeServer {
             'details': null,
           },
         ]);
+      case ('POST', final p) when p.endsWith('/pdf-link'):
+        return json({'url': '/api/report-cards/pdf?token=abc.def', 'fileName': 'Ahmed Khan - First term report card.pdf', 'expiresInSeconds': 600});
       case ('GET', final p) when p.endsWith('/report-cards'):
         return json([
           {

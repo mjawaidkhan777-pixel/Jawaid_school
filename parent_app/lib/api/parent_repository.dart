@@ -224,4 +224,10 @@ class ParentRepository {
   Future<Timetable> timetable(String studentId) async => Timetable.fromJson(
     await api.get('/students/$studentId/timetable') as Map<String, dynamic>,
   );
+
+  /// A 10-minute link to the report card as a PDF, for the phone's PDF viewer.
+  Future<Uri> reportCardPdf(String studentId, String examId) async {
+    final r = await api.post('/students/$studentId/report-cards/$examId/pdf-link') as Map<String, dynamic>;
+    return Uri.parse(mediaUrl(r['url'] as String));
+  }
 }
