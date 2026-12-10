@@ -6,6 +6,7 @@ class HelpGuide {
     required this.key,
     required this.audience,
     required this.topic,
+    required this.topicKey,
     required this.title,
     required this.summary,
     required this.steps,
@@ -15,6 +16,9 @@ class HelpGuide {
   final String key;
   final String audience;
   final String topic;
+
+  /// The topic in English, whatever the language: picks the icon.
+  final String topicKey;
   final String title;
   final String? summary;
   final List<String> steps;
@@ -28,6 +32,7 @@ class HelpGuide {
         key: j['key'] as String,
         audience: j['audience'] as String,
         topic: j['topic'] as String,
+        topicKey: (j['topicKey'] ?? j['topic']) as String,
         title: j['title'] as String,
         summary: j['summary'] as String?,
         steps: [for (final s in (j['steps'] as List? ?? const [])) s as String],

@@ -5,6 +5,7 @@ import 'package:staff_app/app.dart';
 import 'package:staff_app/core/session.dart';
 import 'package:staff_app/core/station.dart';
 import 'package:staff_app/core/storage.dart';
+import 'package:staff_app/l10n/l10n.dart';
 
 import 'fake_server.dart';
 
@@ -374,10 +375,10 @@ void main() {
     expect(find.text('Sent'), findsOneWidget);
 
     // Back home, nothing is waiting any more.
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await settle(tester);
     expect(find.text('You: Thank you, noted.'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await settle(tester);
     expect(find.text('Messages'), findsOneWidget);
   });
@@ -423,7 +424,7 @@ void main() {
     // From the register too: tap a child's name.
     Navigator.of(tester.element(find.text('Allergic to peanuts'))).pop();
     await settle(tester);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await settle(tester);
     await tester.ensureVisible(find.text('Zainab Noor'));
     await tester.pumpAndSettle();
@@ -441,7 +442,7 @@ void main() {
     expect(find.text('Take the class register'), findsNothing); // not a teacher
     expect(find.text('Sell at the canteen till'), findsNothing);
     expect(find.text('Pay school fees'), findsNothing); // parents' guides never show here
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await settle(tester);
 
     await tester.tap(find.text('Gate & bus attendance'));
@@ -469,5 +470,33 @@ void main() {
     await settle(tester);
     expect(find.text('Watch the video'), findsOneWidget);
     expect(find.text('Tap Save register.'), findsOneWidget);
+  });
+
+  testWidgets('language: a teacher switches to Urdu and takes the register in Urdu', (tester) async {
+    addTearDown(() => Lang.code = 'en');
+    final h = await startApp(tester, role: 'teacher');
+    await tester.tap(find.text('اردو')); // on the sign-in screen
+    await tester.pumpAndSettle();
+    expect(find.text('اسکول اسٹاف'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'ای میل'), 'staff@demo.school');
+    await tester.enterText(find.widgetWithText(TextFormField, 'پاس ورڈ'), 'Password123!');
+    await tester.tap(find.widgetWithText(FilledButton, 'سائن اِن'));
+    await settle(tester);
+    expect(h.server.language, 'ur'); // sent once signed in
+    expect(find.text('میری کلاسیں'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('میری کلاسیں'))), TextDirection.rtl);
+
+    await tester.tap(find.text('Grade 9'));
+    await settle(tester);
+    expect(find.textContaining('1 بچہ گیٹ پر اسکین ہو چکا ہے'), findsOneWidget);
+    expect(find.text('باقی 2 کو حاضر لگائیں'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+
+    // One tap in the app bar goes back to English.
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('My classes'), findsOneWidget);
+    expect(h.server.language, 'en');
   });
 }

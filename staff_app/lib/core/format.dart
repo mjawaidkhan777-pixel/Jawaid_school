@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// Formats minor units (paisa) as "Rs 1,500".
 String money(int minor) {
   final negative = minor < 0;
@@ -15,14 +17,20 @@ String money(int minor) {
 String timeLabel(DateTime t) {
   final l = t.toLocal();
   final h = l.hour % 12 == 0 ? 12 : l.hour % 12;
-  return '$h:${l.minute.toString().padLeft(2, '0')} ${l.hour < 12 ? 'AM' : 'PM'}';
+  final m = l.minute.toString().padLeft(2, '0');
+  if (Lang.isUrdu) {
+    // Urdu says the part of the day: صبح (morning), دوپہر (afternoon), شام (evening), رات (night).
+    final part = l.hour < 4 ? 'رات' : l.hour < 12 ? 'صبح' : l.hour < 16 ? 'دوپہر' : l.hour < 19 ? 'شام' : 'رات';
+    return '$part $h:$m';
+  }
+  return '$h:$m ${l.hour < 12 ? 'AM' : 'PM'}';
 }
 
-const scanKinds = {
-  'gate_in': 'Arrived',
-  'gate_out': 'Left',
-  'bus_board': 'Boarded bus',
-  'bus_alight': 'Got off bus',
+Map<String, String> get scanKinds => {
+  'gate_in': tr('Arrived'),
+  'gate_out': tr('Left'),
+  'bus_board': tr('Boarded bus'),
+  'bus_alight': tr('Got off bus'),
 };
 
-String categoryLabel(String c) => c.isEmpty ? c : (c[0].toUpperCase() + c.substring(1)).replaceAll('_', ' ');
+String categoryLabel(String c) => c.isEmpty ? c : tr((c[0].toUpperCase() + c.substring(1)).replaceAll('_', ' '));

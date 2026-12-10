@@ -32,6 +32,12 @@ A school management platform for parents, teachers, admins, the accounts office,
 |---|---|
 | ![Help guides](docs/screenshots/14-help-guides.png) | ![Guide with its video](docs/screenshots/15-help-guide-video.png) |
 
+**English or Urdu: the parent and staff apps switch to Urdu, right to left, with one tap**
+
+| Parent: sign in | Parent: home | Report card | Staff: class register |
+|---|---|---|---|
+| ![](docs/screenshots/parent-app/27-urdu-login.png) | ![](docs/screenshots/parent-app/28-urdu-home.png) | ![](docs/screenshots/parent-app/29-urdu-report-card.png) | ![](docs/screenshots/staff-app/22-urdu-register.png) |
+
 ![Student ID card](docs/screenshots/5-student-id-card.png)
 
 ## What's built
@@ -46,6 +52,7 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **Wallet / canteen** | Parent top-up (credited only after the gateway confirms), daily spending limit, PIN above an amount, blocked categories and items, automatic allergy blocking from the student profile, retry-safe purchases, offline POS sync (records and flags problems instead of losing sales), parent notified on every purchase. |
 | **Academics** | Class register pre-filled from gate scans, homework, notice board, school calendar. **Exams and report cards:** teachers add subject papers and enter marks in the Staff app (checks for over-the-total marks, half marks, absent); grades on the board scale (A1 from 80%, pass from 33% per subject), class position (shared on equal totals), class average and highest mark per subject, class teacher remarks and attendance on the card. The office publishes when marking is done; parents are alerted and marks lock until unpublished. **Syllabus:** topics per subject, ticked off as taught; parents see the progress. |
 | **Help centre** | 25 built-in guides for parents, teachers, the gate, the canteen and the office, written to match the screens word for word, with short silent screen recordings for the common tasks (pay fees, message a teacher, health notes, the register, homework, marks). A "?" on the busiest screens opens the right guide. The school can use its own video (YouTube, Vimeo, Drive), hide guides and add its own; "Was this helpful?" answers show the office what to improve. |
+| **Urdu** | The parent and staff apps in English or Urdu, chosen on the sign-in screen or in Account (one tap in the staff app bar). Urdu turns the whole layout right to left and uses Noto Naskh Arabic, with English names and numbers kept in Plus Jakarta Sans; dates and times read the Urdu way (10 دسمبر، صبح 7:52); amounts stay "Rs 1,500"; emails, phone numbers, marks and percentages stay left to right. Alerts are written in English and Urdu (fees, payments, canteen, gate and bus scans with the right verb ending for a boy or a girl, register, homework, messages, results) and each person sees their own language; the standard help guides come in Urdu too. A test fails if any text on screen has no Urdu. The office portal stays in English. |
 | **Security** | Role-based access (admin, accountant, teacher, parent, canteen, gate), parents only see their own children, scrypt-hashed passwords and PINs, multi-tenant (`school_id` on every table), audit log. |
 
 ## Admin portal
@@ -97,7 +104,7 @@ All routes are under `/api`.
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/login`, `GET /auth/me`, `GET /auth/config` |
+| Auth | `POST /auth/login`, `GET /auth/me`, `GET /auth/config`, `PUT /me/language` (`en` or `ur`; alerts and help guides also follow the app's `Accept-Language`) |
 | Setup (admin) | `POST /users`, `POST /classes`, `POST /fee-types`, `PATCH /fee-types/:id`, `GET /fee-structures`, `PUT /fee-structures`, `POST /pos/items`, `GET /audit-log` |
 | Dashboard | `GET /dashboard/summary` |
 | Families | `GET /families`, `POST /families`, `GET /families/lookup?nationalId=`, `GET /families/:id`, `PUT /families/:id/sibling-discount` |
@@ -150,6 +157,6 @@ docs/screenshots/              screenshots used in this README
 
 - Real gateway adapters (Raast merchant QR / 1Bill / JazzCash / Easypaisa accounts are needed from the school's bank)
 - Push worker delivering the `notifications` outbox via FCM, SMS or WhatsApp
-- Push notifications through Firebase, and Urdu translation
+- Push notifications through Firebase
 - Student photo upload; bulk import of students from Excel
 - Academics: timetable, report card PDF download in the parent app; transport GPS; HR and payroll

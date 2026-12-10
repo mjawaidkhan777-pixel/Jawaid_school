@@ -26,7 +26,6 @@ String tr(String en, [List<Object?> args = const []]) {
   return s;
 }
 
-/// Picks the right words for one or many: plural(n, '{0} child', '{0} children').
 /// Keeps a phone number or code in left-to-right order inside Urdu text.
 String ltr(String s) => Lang.isUrdu ? '\u2066$s\u2069' : s;
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../l10n/l10n.dart';
 
 /// Reads a student card three ways: the phone camera, a USB/Bluetooth barcode scanner
 /// (these type the code and press Enter), or typing the code by hand.
@@ -52,9 +53,9 @@ class _CardInputState extends State<CardInput> {
           focusNode: _focus,
           autofocus: true,
           enabled: !widget.busy,
-          decoration: const InputDecoration(
-            labelText: 'Card code',
-            hintText: 'Scan the card, or type its code',
+          decoration: InputDecoration(
+            labelText: tr('Card code'),
+            hintText: tr('Scan the card, or type its code'),
             prefixIcon: Icon(Icons.qr_code_2),
           ),
           textInputAction: TextInputAction.go,
@@ -67,7 +68,7 @@ class _CardInputState extends State<CardInput> {
         child: FilledButton.icon(
           onPressed: widget.busy ? null : _camera,
           icon: const Icon(Icons.photo_camera_outlined),
-          label: const Text('Camera'),
+          label: Text(tr('Camera')),
         ),
       ),
     ]);
@@ -119,11 +120,11 @@ class _CameraScanPageState extends State<CameraScanPage> {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
-        title: const Text('Point at the QR code'),
+        title: Text(tr('Point at the QR code')),
         backgroundColor: Colors.black,
         actions: [
-          if (!kIsWeb) IconButton(tooltip: 'Torch', icon: const Icon(Icons.flashlight_on_outlined), onPressed: () => _controller.toggleTorch()),
-          IconButton(tooltip: 'Switch camera', icon: const Icon(Icons.cameraswitch_outlined), onPressed: () => _controller.switchCamera()),
+          if (!kIsWeb) IconButton(tooltip: tr('Torch'), icon: const Icon(Icons.flashlight_on_outlined), onPressed: () => _controller.toggleTorch()),
+          IconButton(tooltip: tr('Switch camera'), icon: const Icon(Icons.cameraswitch_outlined), onPressed: () => _controller.switchCamera()),
         ],
       ),
       body: Stack(children: [
@@ -135,8 +136,8 @@ class _CameraScanPageState extends State<CameraScanPage> {
               padding: const EdgeInsets.all(24),
               child: Text(
                 error.errorCode == MobileScannerErrorCode.permissionDenied
-                    ? 'Camera permission is off. Allow it in the phone settings, or use a handheld scanner.'
-                    : 'Camera not available. Use a handheld scanner or type the card code.',
+                    ? tr('Camera permission is off. Allow it in the phone settings, or use a handheld scanner.')
+                    : tr('Camera not available. Use a handheld scanner or type the card code.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),

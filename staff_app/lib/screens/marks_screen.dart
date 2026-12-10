@@ -5,8 +5,9 @@ import '../api/api_client.dart';
 import '../app.dart';
 import '../core/teaching.dart';
 import '../widgets/common.dart';
+import '../l10n/l10n.dart';
 
-String _err(Object e) => e is ApiException ? e.message : 'Something went wrong. Please try again.';
+String _err(Object e) => e is ApiException ? tr(e.message) : tr('Something went wrong. Please try again.');
 
 const _subjects = ['English', 'Urdu', 'Mathematics', 'Science', 'Physics', 'Chemistry', 'Biology', 'Islamiyat', 'Social Studies', 'Computer'];
 
@@ -39,7 +40,7 @@ class _Message extends StatelessWidget {
             Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
-              FilledButton.tonal(onPressed: onRetry, child: const Text('Try again')),
+              FilledButton.tonal(onPressed: onRetry, child: Text(tr('Try again'))),
             ],
           ]),
         ),
@@ -114,7 +115,7 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
       MaterialPageRoute(builder: (_) => MarksEntryScreen(teaching: widget.teaching, paperId: p.id, className: widget.cls.name, locked: locked)),
     );
     if (saved == true) {
-      if (mounted) showSnack(context, '${p.subject} marks saved.');
+      if (mounted) showSnack(context, tr('{0} marks saved.', [p.subject]));
       _reload();
     }
   }
@@ -123,11 +124,11 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Remove ${p.subject}?'),
-        content: Text(p.entered > 0 ? 'The ${p.entered} marks already entered will be deleted too.' : 'No marks have been entered yet.'),
+        title: Text(tr('Remove {0}?', [p.subject])),
+        content: Text(p.entered > 0 ? tr('The {0} marks already entered will be deleted too.', [p.entered]) : tr('No marks have been entered yet.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: badRed), onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep'))),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: badRed), onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Remove'))),
         ],
       ),
     );
@@ -145,9 +146,9 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Remark for ${s.name.split(' ').first}'),
+        title: Text(tr('Remark for {0}', [s.name.split(' ').first])),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Shown on the report card.', style: TextStyle(color: Colors.black54)),
+          Text(tr('Shown on the report card.'), style: TextStyle(color: Colors.black54)),
           const SizedBox(height: 12),
           TextField(
             controller: ctrl,
@@ -155,19 +156,19 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
             minLines: 3,
             maxLines: 6,
             maxLength: 500,
-            decoration: const InputDecoration(hintText: 'e.g. Works hard and helps others. Should read more at home.'),
+            decoration: InputDecoration(hintText: tr('e.g. Works hard and helps others. Should read more at home.')),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Save remark')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(tr('Save remark'))),
         ],
       ),
     );
     if (text == null) return;
     try {
       await widget.teaching.saveRemark(ce.exam.id, s.id, text);
-      if (mounted) showSnack(context, 'Remark saved.');
+      if (mounted) showSnack(context, tr('Remark saved.'));
       _reload();
     } catch (e) {
       if (mounted) showSnack(context, _err(e));
@@ -181,7 +182,7 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
     final exams = _exams;
     if (exams == null) return const Center(child: CircularProgressIndicator());
     if (exams.isEmpty) {
-      return const _Message(text: 'No exams yet.\nThe school office adds exams (e.g. "First term"); then you can enter marks here.');
+      return _Message(text: tr('No exams yet.\nThe school office adds exams (e.g. "First term"); then you can enter marks here.'));
     }
     return FutureBuilder<ClassExam>(
       future: _sheet,
@@ -192,7 +193,7 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
           backgroundColor: Colors.transparent,
           floatingActionButton: locked || ce == null
               ? null
-              : FloatingActionButton.extended(onPressed: _addPaper, icon: const Icon(Icons.add), label: const Text('Add subject')),
+              : FloatingActionButton.extended(onPressed: _addPaper, icon: const Icon(Icons.add), label: Text(tr('Add subject'))),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             children: [
@@ -201,7 +202,7 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
                 child: Row(children: [
                   for (final e in exams)
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsetsDirectional.only(end: 8),
                       child: ChoiceChip(
                         label: Text(e.name),
                         avatar: e.published ? const Icon(Icons.lock_outline, size: 16) : null,
@@ -222,14 +223,14 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
               else ...[
                 _ExamBanner(ce: ce),
                 const SizedBox(height: 16),
-                const Text('Subjects', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                Text(tr('Subjects'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 if (ce.papers.isEmpty)
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        locked ? 'No subjects in this exam.' : 'No subjects yet. Tap "Add subject" for each paper (e.g. English out of 100).',
+                        locked ? tr('No subjects in this exam.') : tr('No subjects yet. Tap "Add subject" for each paper (e.g. English out of 100).'),
                         style: const TextStyle(fontSize: 15),
                       ),
                     ),
@@ -245,11 +246,11 @@ class _MarksTabState extends State<MarksTab> with AutomaticKeepAliveClientMixin 
                 if (ce.papers.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Row(children: [
-                    const Text('Class results', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    Text(tr('Class results'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                     const SizedBox(width: 12),
                     if (ce.isClassTeacher && !locked)
-                      const Expanded(
-                        child: Text('Tap a name to write a remark',
+                      Expanded(
+                        child: Text(tr('Tap a name to write a remark'),
                             textAlign: TextAlign.end, style: TextStyle(color: Colors.black54, fontSize: 13)),
                       ),
                   ]),
@@ -292,10 +293,10 @@ class _ExamBanner extends StatelessWidget {
     final published = ce.exam.published;
     final done = expected > 0 && entered >= expected;
     final (color, icon, text) = published
-        ? (okGreen, Icons.lock_outline, 'Results are published. Parents can see them. Marks are locked; ask the office to unpublish if something needs correcting.')
+        ? (okGreen, Icons.lock_outline, tr('Results are published. Parents can see them. Marks are locked; ask the office to unpublish if something needs correcting.'))
         : done
-            ? (okGreen, Icons.check_circle_outline, 'All marks are in for this class. The office will publish the results.')
-            : (const Color(0xFF2563EB), Icons.edit_note, expected == 0 ? 'Add each subject, then enter the marks.' : '$entered of $expected marks entered.');
+            ? (okGreen, Icons.check_circle_outline, tr('All marks are in for this class. The office will publish the results.'))
+            : (const Color(0xFF2563EB), Icons.edit_note, expected == 0 ? tr('Add each subject, then enter the marks.') : tr('{0} of {1} marks entered.', [entered, expected]));
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(14), border: Border.all(color: color.withValues(alpha: 0.3))),
@@ -324,13 +325,13 @@ class _PaperCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 4, 12),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(paper.subject, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text('Out of ${marksText(paper.maxMarks)}', style: const TextStyle(color: Colors.black54)),
+                Text(tr('Out of {0}', [marksText(paper.maxMarks)]), style: const TextStyle(color: Colors.black54)),
                 const SizedBox(height: 8),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
@@ -343,18 +344,18 @@ class _PaperCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  done ? 'All $students marked' : '${paper.entered} of $students marked',
+                  done ? tr('All {0} marked', [students]) : tr('{0} of {1} marked', [paper.entered, students]),
                   style: TextStyle(color: done ? okGreen : Colors.black54, fontWeight: FontWeight.w600, fontSize: 13),
                 ),
               ]),
             ),
             const SizedBox(width: 8),
             if (!locked)
-              FilledButton.tonal(onPressed: onTap, child: Text(done ? 'Edit' : 'Enter marks'))
+              FilledButton.tonal(onPressed: onTap, child: Text(done ? tr('Edit') : tr('Enter marks')))
             else
               const Icon(Icons.chevron_right),
             if (onDelete != null)
-              IconButton(tooltip: 'Remove ${paper.subject}', icon: const Icon(Icons.delete_outline), onPressed: onDelete)
+              IconButton(tooltip: tr('Remove {0}', [paper.subject]), icon: const Icon(Icons.delete_outline), onPressed: onDelete)
             else
               const SizedBox(width: 8),
           ]),
@@ -381,10 +382,10 @@ class _ResultRow extends StatelessWidget {
       title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(
         [
-          if (s.percent != null) '${s.percent!.toStringAsFixed(1)}%' else 'No marks yet',
-          if (!s.complete && s.percent != null) 'not all subjects marked',
-          if (s.passed == false) 'failed a subject',
-          if (s.remark != null) 'remark written',
+          if (s.percent != null) '${s.percent!.toStringAsFixed(1)}%' else tr('No marks yet'),
+          if (!s.complete && s.percent != null) tr('not all subjects marked'),
+          if (s.passed == false) tr('failed a subject'),
+          if (s.remark != null) tr('remark written'),
         ].join(' · '),
       ),
       trailing: s.grade == null
@@ -418,8 +419,8 @@ class _PaperSheetState extends State<_PaperSheet> {
 
   Future<void> _save() async {
     final max = double.tryParse(_max.text.trim());
-    if (_subject.text.trim().isEmpty) return setState(() => _error = 'Choose or type the subject.');
-    if (max == null || max <= 0) return setState(() => _error = 'Enter the total marks for the paper.');
+    if (_subject.text.trim().isEmpty) return setState(() => _error = tr('Choose or type the subject.'));
+    if (max == null || max <= 0) return setState(() => _error = tr('Enter the total marks for the paper.'));
     setState(() {
       _busy = true;
       _error = null;
@@ -441,7 +442,7 @@ class _PaperSheetState extends State<_PaperSheet> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Text('Add a subject to ${widget.exam.name}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(tr('Add a subject to {0}', [widget.exam.name]), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text(widget.cls.name, style: const TextStyle(color: Colors.black54)),
               const SizedBox(height: 16),
@@ -450,9 +451,9 @@ class _PaperSheetState extends State<_PaperSheet> {
                   ChoiceChip(label: Text(s), selected: _subject.text == s, onSelected: (_) => setState(() => _subject.text = s)),
               ]),
               const SizedBox(height: 12),
-              TextField(controller: _subject, decoration: const InputDecoration(labelText: 'Subject'), onChanged: (_) => setState(() {})),
+              TextField(controller: _subject, decoration: InputDecoration(labelText: tr('Subject')), onChanged: (_) => setState(() {})),
               const SizedBox(height: 16),
-              const Text('Total marks', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(tr('Total marks'), style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
                 for (final m in ['25', '50', '75', '100'])
@@ -462,8 +463,10 @@ class _PaperSheetState extends State<_PaperSheet> {
               TextField(
                 controller: _max,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                textDirection: TextDirection.ltr,
+                textAlign: latinAlign,
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                decoration: const InputDecoration(labelText: 'Out of', helperText: 'Pass mark is 33% unless the office sets another.'),
+                decoration: InputDecoration(labelText: tr('Out of'), helperText: tr('Pass mark is 33% unless the office sets another.')),
                 onChanged: (_) => setState(() {}),
               ),
               if (_error != null) ...[
@@ -475,7 +478,7 @@ class _PaperSheetState extends State<_PaperSheet> {
                 onPressed: _busy ? null : _save,
                 child: _busy
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                    : const Text('Add subject'),
+                    : Text(tr('Add subject')),
               ),
             ]),
           ),
@@ -546,9 +549,9 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     final t = _ctrl[s.studentId]!.text.trim();
     if (t.isEmpty) return null;
     final v = double.tryParse(t);
-    if (v == null) return 'Not a number';
-    if (v > p.maxMarks) return 'More than ${marksText(p.maxMarks)}';
-    if ((v * 2) != (v * 2).roundToDouble()) return 'Use whole or half marks';
+    if (v == null) return tr('Not a number');
+    if (v > p.maxMarks) return tr('More than {0}', [marksText(p.maxMarks)]);
+    if ((v * 2) != (v * 2).roundToDouble()) return tr('Use whole or half marks');
     return null;
   }
 
@@ -557,7 +560,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     for (final s in p.students) {
       if (_problem(s) != null) {
         _focus[s.studentId]!.requestFocus();
-        showSnack(context, 'Please check ${s.name.split(' ').first}\'s marks.');
+        showSnack(context, tr('Please check {0}\'s marks.', [s.name.split(' ').first]));
         return;
       }
       s.obtained = s.absent ? null : double.tryParse(_ctrl[s.studentId]!.text.trim());
@@ -578,11 +581,11 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Leave without saving?'),
-        content: const Text('The marks you typed will be lost.'),
+        title: Text(tr('Leave without saving?')),
+        content: Text(tr('The marks you typed will be lost.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Leave')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Stay'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Leave'))),
         ],
       ),
     );
@@ -604,14 +607,14 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(p == null ? 'Marks' : '${p.subject} · ${widget.className}'),
+          title: Text(p == null ? tr('Marks') : '${p.subject} · ${widget.className}'),
           actions: [
             // Also up here, so it stays in reach while the phone keyboard is open.
             if (p != null && !_locked)
               TextButton(
                 onPressed: _busy ? null : _save,
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
-                child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                child: Text(tr('Save'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               ),
           ],
         ),
@@ -625,7 +628,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                     onPressed: _busy ? null : _save,
                     child: _busy
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                        : Text('Save marks · $entered of ${p.students.length} entered'),
+                        : Text(tr('Save marks · {0} of {1} entered', [entered, p.students.length])),
                   ),
                 ),
               ),
@@ -641,8 +644,8 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
                     children: [
                       Text(
                         _locked
-                            ? 'Results are published, so these marks are locked.'
-                            : 'Out of ${marksText(p.maxMarks)}. Leave a box empty if the paper is not marked yet.',
+                            ? tr('Results are published, so these marks are locked.')
+                            : tr('Out of {0}. Leave a box empty if the paper is not marked yet.', [marksText(p.maxMarks)]),
                         style: const TextStyle(color: Colors.black54),
                       ),
                       const SizedBox(height: 12),
@@ -678,13 +681,14 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
         SizedBox(
           width: 76,
           child: Semantics(
-            label: '${s.name} marks',
+            label: tr('{0} marks', [s.name]),
             child: TextField(
               controller: _ctrl[s.studentId],
               focusNode: _focus[s.studentId],
               enabled: !_locked && !s.absent,
               textAlign: TextAlign.center,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              textDirection: TextDirection.ltr,
               textInputAction: last ? TextInputAction.done : TextInputAction.next,
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')), LengthLimitingTextInputFormatter(6)],
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
@@ -704,7 +708,7 @@ class _MarksEntryScreenState extends State<MarksEntryScreen> {
         ),
         const SizedBox(width: 6),
         FilterChip(
-          label: const Text('Absent'),
+          label: Text(tr('Absent')),
           selected: s.absent,
           showCheckmark: false,
           selectedColor: badRed.withValues(alpha: 0.15),
@@ -788,13 +792,13 @@ class _SyllabusTabState extends State<SyllabusTab> with AutomaticKeepAliveClient
         if (list == null) return const Center(child: CircularProgressIndicator());
         return Scaffold(
           backgroundColor: Colors.transparent,
-          floatingActionButton: FloatingActionButton.extended(onPressed: () => _add(list), icon: const Icon(Icons.add), label: const Text('Add topic')),
+          floatingActionButton: FloatingActionButton.extended(onPressed: () => _add(list), icon: const Icon(Icons.add), label: Text(tr('Add topic'))),
           body: list.isEmpty
-              ? const _Message(text: 'No syllabus yet.\nTap "Add topic" to list what each subject covers this year.')
+              ? _Message(text: tr('No syllabus yet.\nTap "Add topic" to list what each subject covers this year.'))
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
                   children: [
-                    const Text('Tick a topic when you have taught it. Parents see how far each subject has got.', style: TextStyle(color: Colors.black54)),
+                    Text(tr('Tick a topic when you have taught it. Parents see how far each subject has got.'), style: TextStyle(color: Colors.black54)),
                     const SizedBox(height: 12),
                     for (final s in list) _subjectCard(s),
                   ],
@@ -826,7 +830,7 @@ class _SyllabusTabState extends State<SyllabusTab> with AutomaticKeepAliveClient
               ),
             ),
             const SizedBox(height: 4),
-            Text('$done of ${s.topics.length} topics taught'),
+            Text(tr('{0} of {1} topics taught', [done, s.topics.length])),
           ]),
         ),
         children: [
@@ -866,7 +870,7 @@ class _TopicSheetState extends State<_TopicSheet> {
 
   Future<void> _save({required bool another}) async {
     if (_subject.text.trim().isEmpty || _title.text.trim().isEmpty) {
-      return setState(() => _error = 'Choose a subject and write the topic.');
+      return setState(() => _error = tr('Choose a subject and write the topic.'));
     }
     setState(() {
       _busy = true;
@@ -878,7 +882,7 @@ class _TopicSheetState extends State<_TopicSheet> {
       if (!mounted) return;
       if (another) {
         setState(() => _title.clear());
-        showSnack(context, 'Topic added. Add the next one.');
+        showSnack(context, tr('Topic added. Add the next one.'));
       } else {
         Navigator.pop(context, true);
       }
@@ -903,18 +907,18 @@ class _TopicSheetState extends State<_TopicSheet> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Text('Add to the ${widget.cls.name} syllabus', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(tr('Add to the {0} syllabus', [widget.cls.name]), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 16),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final s in chips)
                   ChoiceChip(label: Text(s), selected: _subject.text == s, onSelected: (_) => setState(() => _subject.text = s)),
               ]),
               const SizedBox(height: 12),
-              TextField(controller: _subject, decoration: const InputDecoration(labelText: 'Subject'), onChanged: (_) => setState(() {})),
+              TextField(controller: _subject, decoration: InputDecoration(labelText: tr('Subject')), onChanged: (_) => setState(() {})),
               const SizedBox(height: 12),
-              TextField(controller: _title, decoration: const InputDecoration(labelText: 'Topic', hintText: 'e.g. Chapter 3: Logarithms')),
+              TextField(controller: _title, decoration: InputDecoration(labelText: tr('Topic'), hintText: tr('e.g. Chapter 3: Logarithms'))),
               const SizedBox(height: 16),
-              const Text('Term (optional)', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(tr('Term (optional)'), style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, children: [
                 for (final t in ['First term', 'Mid-term', 'Final'])
@@ -926,9 +930,9 @@ class _TopicSheetState extends State<_TopicSheet> {
               ],
               const SizedBox(height: 20),
               Row(children: [
-                Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _save(another: true), child: const Text('Save & add another'))),
+                Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _save(another: true), child: Text(tr('Save & add another')))),
                 const SizedBox(width: 12),
-                Expanded(child: FilledButton(onPressed: _busy ? null : () => _save(another: false), child: const Text('Save'))),
+                Expanded(child: FilledButton(onPressed: _busy ? null : () => _save(another: false), child: Text(tr('Save')))),
               ]),
             ]),
           ),

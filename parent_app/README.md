@@ -32,6 +32,12 @@ Help & guides: search, short videos, step-by-step guides
 |---|---|---|
 | ![](../docs/screenshots/parent-app/24-help.png) | ![](../docs/screenshots/parent-app/25-guide.png) | ![](../docs/screenshots/parent-app/26-guide-video.png) |
 
+In Urdu: the same app, right to left
+
+| Sign in | Home | Report card | Guide |
+|---|---|---|---|
+| ![](../docs/screenshots/parent-app/27-urdu-login.png) | ![](../docs/screenshots/parent-app/28-urdu-home.png) | ![](../docs/screenshots/parent-app/29-urdu-report-card.png) | ![](../docs/screenshots/parent-app/30-urdu-guide.png) |
+
 ## Design
 
 - **The school's own look.** The school's name, logo, motto and brand colour come from the server (`GET /api/auth/config`), so each school sees its own app. The colour is set in the admin settings; there is nothing to change in the app. It is cached, so the app still shows the right branding offline.
@@ -39,6 +45,7 @@ Help & guides: search, short videos, step-by-step guides
 - **Answer first.** Home shows what a parent checks every day: fees due (with the due date and sibling savings) and where each child is right now ("In school since 7:45", "On the bus"). Everything else is one tap away.
 - **Few, big, plain actions.** Five tabs; buttons say what they do ("Pay Rs 29,500", "Block lost card"); preset top-up amounts; dangerous actions ask first.
 - **Readable.** Plus Jakarta Sans (bundled, OFL), money in tabular figures, soft cards on a light background. Layouts are tested at 130% phone text size.
+- **English or Urdu.** "English | اردو" on the sign-in screen and in Account switches the whole app at once, without losing the page you are on. Urdu is right to left, in Noto Naskh Arabic (bundled, OFL) drawn slightly larger, with no letter spacing so the letters stay joined. Names and numbers stay in Jakarta; amounts stay "Rs 1,500"; emails, passwords, phone numbers, marks and percentages stay left to right. The choice is kept on the phone and sent to the school, so alerts arrive in the same language.
 - Design tokens live in `lib/ui/` (`tokens.dart`, `theme.dart`, `kit.dart`).
 
 ## What parents can do
@@ -58,7 +65,7 @@ Help & guides: search, short videos, step-by-step guides
 - **Notice board:** school-wide and class notices, pinned ones first
 - **Alerts:** attendance (gate and class register), homework, results, purchases, vouchers and payments
 - **Help & guides:** search; short silent videos (play in the app, full screen if wanted) with numbered steps underneath; a "?" on Fees, Messages, Profile & health and the canteen rules opens the guide for that screen; "Was this helpful?" goes to the office. The school's own guides (uniform, bus routes, …) show here too
-- **Account:** call or email the school office, change password, Help & guides, sign out
+- **Account:** app language (English or Urdu), call or email the school office, change password, Help & guides, sign out
 
 Security: the login token is kept in the phone's secure storage (Android Keystore / iOS Keychain); staff accounts are refused; signing out clears it.
 
@@ -87,8 +94,11 @@ flutter build web --no-web-resources-cdn --dart-define=API_BASE_URL=https://your
 
 Before publishing: set the app ID (`pk.school.parent_app`) to the school's own, add the school logo as the app icon, and sign the Android build with the school's key.
 
+## Translations
+
+Every piece of text on screen goes through `tr('English text', [args])` (`lib/l10n/l10n.dart`); the Urdu is in `lib/l10n/ur.dart`, keyed by the English. `test/l10n_test.dart` fails if any `tr(...)` text has no Urdu, or if a translation drops a `{0}` placeholder. To add a language, add its code to `Lang.supported` and a map like `ur.dart`.
+
 ## Not done yet
 
 - Push notifications (Firebase): the backend already stores device tokens (`POST /api/me/devices`) and keeps an outbox of alerts; the app needs a Firebase project to register for them.
-- Urdu translation and right-to-left layout.
 - Timetable; downloading the report card as a PDF.

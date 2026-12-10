@@ -4,12 +4,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app.dart';
 import '../core/profiles.dart';
 import '../widgets/common.dart';
+import '../l10n/l10n.dart';
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 Future<void> _call(BuildContext context, String phone) async {
   final ok = await launchUrl(Uri(scheme: 'tel', path: phone.replaceAll(' ', ''))).catchError((_) => false);
-  if (!ok && context.mounted) showSnack(context, 'Could not start a call. The number is $phone.');
+  if (!ok && context.mounted) showSnack(context, tr('Could not start a call. The number is {0}.', [phone]));
 }
 
 /// Opens a child's profile as a sheet: health first, then who to call and who may collect them.
@@ -51,7 +52,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
         if (snap.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(errorText(snap.error!))));
         final p = snap.data;
         if (p == null) return const Center(child: CircularProgressIndicator());
-        const label = TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.black54, letterSpacing: 0.6);
+        final label = TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.black54, letterSpacing: spaced(0.6));
         Widget section(String title) => Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: Text(title.toUpperCase(), style: label));
         Widget fact(IconData icon, Color color, String title, String value) => ListTile(
               contentPadding: EdgeInsets.zero,
@@ -61,7 +62,7 @@ class _ProfileBodyState extends State<_ProfileBody> {
             );
         return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
           Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-          Text([if (p.className != null) p.className!, 'Adm. no. ${p.admissionNo}'].join(' · '), style: const TextStyle(color: Colors.black54)),
+          Text([if (p.className != null) p.className!, tr('Adm. no. {0}', [p.admissionNo])].join(' · '), style: const TextStyle(color: Colors.black54)),
           if (p.allergies.isNotEmpty) ...[
             const SizedBox(height: 14),
             Container(
@@ -72,31 +73,31 @@ class _ProfileBodyState extends State<_ProfileBody> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Allergic to ${p.allergies.join(', ')}',
+                    tr('Allergic to {0}', [p.allergies.join(', ')]),
                     style: const TextStyle(color: badRed, fontSize: 17, fontWeight: FontWeight.w800),
                   ),
                 ),
               ]),
             ),
           ],
-          section('Health'),
+          section(tr('Health')),
           if (!p.hasHealthNotes && p.bloodGroup == null && p.doctor == null)
-            const Text('No health notes from the family.', style: TextStyle(color: Colors.black54)),
-          if (p.conditions != null) fact(Icons.monitor_heart_outlined, badRed, 'Conditions', p.conditions!),
-          if (p.medications != null) fact(Icons.medication_outlined, const Color(0xFF7C3AED), 'Medicines', p.medications!),
-          if (p.bloodGroup != null) fact(Icons.bloodtype_outlined, badRed, 'Blood group', p.bloodGroup!),
-          if (p.doctor != null) fact(Icons.local_hospital_outlined, offlineBlue, 'Family doctor', p.doctor!),
-          section('Who to call'),
+            Text(tr('No health notes from the family.'), style: TextStyle(color: Colors.black54)),
+          if (p.conditions != null) fact(Icons.monitor_heart_outlined, badRed, tr('Conditions'), p.conditions!),
+          if (p.medications != null) fact(Icons.medication_outlined, const Color(0xFF7C3AED), tr('Medicines'), p.medications!),
+          if (p.bloodGroup != null) fact(Icons.bloodtype_outlined, badRed, tr('Blood group'), p.bloodGroup!),
+          if (p.doctor != null) fact(Icons.local_hospital_outlined, offlineBlue, tr('Family doctor'), p.doctor!),
+          section(tr('Who to call')),
           if (p.contacts.isEmpty && p.guardians.isEmpty)
-            const Text('No contacts yet. Please ask the school office.', style: TextStyle(color: Colors.black54)),
+            Text(tr('No contacts yet. Please ask the school office.'), style: TextStyle(color: Colors.black54)),
           for (final (i, c) in p.contacts.indexed)
             Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
                 leading: CircleAvatar(backgroundColor: accent.withValues(alpha: 0.12), child: Text('${i + 1}', style: const TextStyle(color: accent, fontWeight: FontWeight.w800))),
                 title: Text('${c.name} · ${c.relation}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text([c.phone, if (c.canCollect) 'can collect'].join(' · ')),
-                trailing: IconButton.filledTonal(tooltip: 'Call ${c.name}', icon: const Icon(Icons.call), onPressed: () => _call(context, c.phone)),
+                subtitle: Text([c.phone, if (c.canCollect) tr('can collect')].join(' · ')),
+                trailing: IconButton.filledTonal(tooltip: tr('Call {0}', [c.name]), icon: const Icon(Icons.call), onPressed: () => _call(context, c.phone)),
               ),
             ),
           if (p.contacts.isEmpty)
@@ -105,16 +106,16 @@ class _ProfileBodyState extends State<_ProfileBody> {
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   title: Text('${g.name} · ${_cap(g.relation)}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(g.phone ?? 'No phone number'),
-                  trailing: g.phone == null ? null : IconButton.filledTonal(tooltip: 'Call ${g.name}', icon: const Icon(Icons.call), onPressed: () => _call(context, g.phone!)),
+                  subtitle: Text(g.phone ?? tr('No phone number')),
+                  trailing: g.phone == null ? null : IconButton.filledTonal(tooltip: tr('Call {0}', [g.name]), icon: const Icon(Icons.call), onPressed: () => _call(context, g.phone!)),
                 ),
               ),
           if (p.contacts.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               p.contacts.any((c) => c.canCollect)
-                  ? 'Only ${p.contacts.where((c) => c.canCollect).map((c) => c.name).join(', ')} may take ${p.name.split(' ').first} home.'
-                  : 'No one is marked as allowed to collect. Check with the office before letting ${p.name.split(' ').first} go.',
+                  ? tr('Only {0} may take {1} home.', [p.contacts.where((c) => c.canCollect).map((c) => c.name).join(', '), p.name.split(' ').first])
+                  : tr('No one is marked as allowed to collect. Check with the office before letting {0} go.', [p.name.split(' ').first]),
               style: const TextStyle(color: Colors.black54),
             ),
           ],
@@ -134,7 +135,7 @@ class ClassHealthScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = Profiles(AppScope.of(context).session.api);
     return Scaffold(
-      appBar: AppBar(title: Text('Health notes · $className')),
+      appBar: AppBar(title: Text(tr('Health notes · {0}', [className]))),
       body: FutureBuilder(
         future: api.classHealth(classId),
         builder: (context, snap) {
@@ -144,8 +145,8 @@ class ClassHealthScreen extends StatelessWidget {
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text(
               list.isEmpty
-                  ? 'No child in $className has allergies, conditions or medicines on record.'
-                  : '${list.length} ${list.length == 1 ? 'child needs' : 'children need'} care. Tap a name for their emergency contacts.',
+                  ? tr('No child in {0} has allergies, conditions or medicines on record.', [className])
+                  : plural(list.length, '{0} child needs care. Tap a name for their emergency contacts.', '{0} children need care. Tap a name for their emergency contacts.'),
               style: const TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 12),
@@ -181,7 +182,7 @@ class ClassHealthScreen extends StatelessWidget {
                       ],
                       if (n.conditions != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(n.conditions!)),
                       if (n.medications != null)
-                        Padding(padding: const EdgeInsets.only(top: 4), child: Text('Medicine: ${n.medications!}', style: const TextStyle(color: Colors.black54))),
+                        Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('Medicine: {0}', [n.medications!]), style: const TextStyle(color: Colors.black54))),
                     ]),
                   ),
                 ),

@@ -9,6 +9,7 @@ import 'card_verifier.dart';
 import 'format.dart';
 import 'models.dart';
 import 'storage.dart';
+import '../l10n/l10n.dart';
 
 /// Largest single sale the till accepts without internet. The balance cannot be checked
 /// offline, so this caps what a child can overspend before the server sees the sale.
@@ -172,12 +173,12 @@ class StaffStation extends ChangeNotifier {
       if (pendingScans.isNotEmpty) {
         final batch = List.of(pendingScans);
         final res = await api.post('/scan/sync', {'scans': batch}) as Map<String, dynamic>;
-        _settle(batch, res['results'] as List, 'clientScanId', pendingScans, (s) => '${scanKinds[s['kind']] ?? s['kind']} scan');
+        _settle(batch, res['results'] as List, 'clientScanId', pendingScans, (s) => tr('{0} scan', [scanKinds[s['kind']] ?? s['kind']]));
       }
       if (pendingSales.isNotEmpty) {
         final batch = List.of(pendingSales);
         final res = await api.post('/pos/sync', {'purchases': batch}) as Map<String, dynamic>;
-        _settle(batch, res['results'] as List, 'clientTxnId', pendingSales, (s) => 'Sale of ${money(s['totalMinor'] as int? ?? 0)}');
+        _settle(batch, res['results'] as List, 'clientTxnId', pendingSales, (s) => tr('Sale of {0}', [money(s['totalMinor'] as int? ?? 0)]));
       }
       online = true;
     } on ApiException catch (e) {
@@ -198,7 +199,7 @@ class StaffStation extends ChangeNotifier {
       if (r['ok'] != true) problems.insert(0, SyncProblem(describe(sent), declineText(r['error'] as String? ?? 'error'), _clock()));
       final flags = (r['flags'] as List?)?.cast<String>() ?? const [];
       if (r['ok'] == true && flags.isNotEmpty) {
-        problems.insert(0, SyncProblem('${describe(sent)} for ${r['studentName'] ?? 'a student'}', 'Recorded, but flagged: ${flags.map(declineText).join(', ')}', _clock()));
+        problems.insert(0, SyncProblem(tr('{0} for {1}', [describe(sent), r['studentName'] ?? tr('a student')]), tr('Recorded, but flagged: {0}', [flags.map(declineText).join(Lang.isUrdu ? '، ' : ', ')]), _clock()));
       }
     }
   }
@@ -206,7 +207,7 @@ class StaffStation extends ChangeNotifier {
   // ------------------------------------------------------------------ gate and bus
   Future<ScanResult> scan(String token, String kind) async {
     token = token.trim();
-    if (CardVerifier.parseCardId(token) == null) return ScanResult(Outcome.refused, message: 'Not a school card');
+    if (CardVerifier.parseCardId(token) == null) return ScanResult(Outcome.refused, message: tr('Not a school card'));
     final clientScanId = 'scan-${newId()}';
     try {
       final r = await api.post('/scan', {'cardToken': token, 'kind': kind, 'location': location, 'deviceId': deviceId, 'clientScanId': clientScanId}) as Map<String, dynamic>;
@@ -214,7 +215,7 @@ class StaffStation extends ChangeNotifier {
       final s = r['student'] as Map<String, dynamic>?;
       return ScanResult(r['duplicate'] == true ? Outcome.duplicate : Outcome.ok, name: s?['name'] as String?, className: s?['className'] as String?, at: _clock());
     } on ApiException catch (e) {
-      if (e.status != 0) return ScanResult(Outcome.refused, message: e.message);
+      if (e.status != 0) return ScanResult(Outcome.refused, message: declineText(e.code, fallback: tr(e.message)));
       _setOnline(false);
     }
     // No internet: check the card on the device and queue the scan.
@@ -230,15 +231,15 @@ class StaffStation extends ChangeNotifier {
     pendingScans.add({'cardToken': token, 'kind': kind, 'location': location, 'deviceId': deviceId, 'clientScanId': clientScanId, 'occurredAt': now.toUtc().toIso8601String()});
     await _saveQueue();
     notifyListeners();
-    return ScanResult(Outcome.savedOffline, name: who?.name ?? 'New card (name after sync)', className: who?.className, at: now);
+    return ScanResult(Outcome.savedOffline, name: who?.name ?? tr('New card (name after sync)'), className: who?.className, at: now);
   }
 
   Future<({String? cardId, RosterEntry? entry, String? error})> _checkOffline(String token) async {
     final v = _verifier;
-    if (v == null) return (cardId: null, entry: null, error: 'No internet, and this device has not downloaded the card list yet. Connect once to set it up.');
+    if (v == null) return (cardId: null, entry: null, error: tr('No internet, and this device has not downloaded the card list yet. Connect once to set it up.'));
     final cardId = await v.verify(token);
-    if (cardId == null) return (cardId: null, entry: null, error: 'Not a genuine school card');
-    if (revoked.contains(cardId)) return (cardId: cardId, entry: null, error: 'This card has been blocked');
+    if (cardId == null) return (cardId: null, entry: null, error: tr('Not a genuine school card'));
+    if (revoked.contains(cardId)) return (cardId: cardId, entry: null, error: tr('This card has been blocked'));
     return (cardId: cardId, entry: roster[cardId], error: null);
   }
 
@@ -248,7 +249,7 @@ class StaffStation extends ChangeNotifier {
   Future<SaleResult> sell(String token, Map<PosItem, int> cart, {required String clientTxnId, String? pin}) async {
     token = token.trim();
     final total = cart.entries.fold<int>(0, (s, e) => s + e.key.priceMinor * e.value);
-    if (CardVerifier.parseCardId(token) == null) return SaleResult(Outcome.refused, message: 'Not a school card', code: 'card_invalid', totalMinor: total);
+    if (CardVerifier.parseCardId(token) == null) return SaleResult(Outcome.refused, message: tr('Not a school card'), code: 'card_invalid', totalMinor: total);
     final lines = [for (final e in cart.entries) {'itemId': e.key.id, 'qty': e.value}];
     try {
       final r = await api.post('/pos/purchase', {'cardToken': token, 'items': lines, 'clientTxnId': clientTxnId, 'deviceId': deviceId, 'pin': ?pin}) as Map<String, dynamic>;
@@ -271,29 +272,29 @@ class StaffStation extends ChangeNotifier {
         if (i.allergens.any((a) => check.entry?.allergies.contains(a) ?? false)) i.name,
     ];
     if (allergic.isNotEmpty) {
-      return SaleResult(Outcome.refused, name: check.entry?.name, code: 'allergy', totalMinor: total, message: 'Allergy: ${check.entry!.name} must not have ${allergic.join(', ')}');
+      return SaleResult(Outcome.refused, name: check.entry?.name, code: 'allergy', totalMinor: total, message: tr('Allergy: {0} must not have {1}', [check.entry!.name, allergic.join(', ')]));
     }
     if (total > offlineSaleLimitMinor) {
-      return SaleResult(Outcome.refused, code: 'offline_limit', totalMinor: total, message: 'No internet: sales above ${money(offlineSaleLimitMinor)} need a connection');
+      return SaleResult(Outcome.refused, code: 'offline_limit', totalMinor: total, message: tr('No internet: sales above {0} need a connection', [money(offlineSaleLimitMinor)]));
     }
     pendingSales.add({'cardToken': token, 'items': lines, 'clientTxnId': clientTxnId, 'deviceId': deviceId, 'occurredAt': _clock().toUtc().toIso8601String(), 'totalMinor': total});
     await _saveQueue();
     notifyListeners();
-    return SaleResult(Outcome.savedOffline, name: check.entry?.name ?? 'New card', totalMinor: total);
+    return SaleResult(Outcome.savedOffline, name: check.entry?.name ?? tr('New card'), totalMinor: total);
   }
 
   String _declineMessage(ApiException e) {
     final d = e.details;
-    final base = declineText(e.code, fallback: e.message);
+    final base = declineText(e.code, fallback: tr(e.message));
     if (d is List && d.isNotEmpty) {
-      if (e.code == 'allergy') return 'Allergy: this child must not have ${d.join(', ')}';
+      if (e.code == 'allergy') return tr('Allergy: this child must not have {0}', [d.join(', ')]);
       return '$base: ${d.join(', ')}';
     }
-    if (e.code == 'insufficient_balance' && d is Map && d['balanceMinor'] != null) return '$base (balance ${money((d['balanceMinor'] as num).toInt())})';
+    if (e.code == 'insufficient_balance' && d is Map && d['balanceMinor'] != null) return tr('{0} (balance {1})', [base, money((d['balanceMinor'] as num).toInt())]);
     if (e.code == 'daily_limit' && d is Map && d['limitMinor'] != null) {
       final limit = (d['limitMinor'] as num).toInt();
       final left = limit - ((d['spentMinor'] as num?)?.toInt() ?? 0);
-      return '$base (limit ${money(limit)}, ${money(left < 0 ? 0 : left)} left today)';
+      return tr('{0} (limit {1}, {2} left today)', [base, money(limit), money(left < 0 ? 0 : left)]);
     }
     return base;
   }
@@ -301,17 +302,17 @@ class StaffStation extends ChangeNotifier {
 
 /// Plain words for the server's decline codes.
 String declineText(String code, {String? fallback}) => switch (code) {
-      'card_invalid' => 'Not a genuine school card',
-      'card_unknown' => 'Card not recognised',
-      'card_revoked' => 'This card has been blocked',
-      'item_blocked' => 'Blocked by parent',
-      'allergy' => 'Allergy',
-      'daily_limit' => 'Daily spending limit reached',
-      'pin_required' => 'PIN needed for this amount',
-      'pin_incorrect' => 'Wrong PIN',
-      'insufficient_balance' => 'Not enough balance',
-      'future_timestamp' => 'Device clock is wrong',
-      'revoked_card' => 'card was blocked',
-      'offline_limit' => 'Too large for an offline sale',
+      'card_invalid' => tr('Not a genuine school card'),
+      'card_unknown' => tr('Card not recognised'),
+      'card_revoked' => tr('This card has been blocked'),
+      'item_blocked' => tr('Blocked by parent'),
+      'allergy' => tr('Allergy'),
+      'daily_limit' => tr('Daily spending limit reached'),
+      'pin_required' => tr('PIN needed for this amount'),
+      'pin_incorrect' => tr('Wrong PIN'),
+      'insufficient_balance' => tr('Not enough balance'),
+      'future_timestamp' => tr('Device clock is wrong'),
+      'revoked_card' => tr('card was blocked'),
+      'offline_limit' => tr('Too large for an offline sale'),
       _ => fallback ?? code.replaceAll('_', ' '),
     };

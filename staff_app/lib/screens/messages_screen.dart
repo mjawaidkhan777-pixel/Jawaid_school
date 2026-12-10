@@ -7,8 +7,9 @@ import '../core/format.dart';
 import '../core/messaging.dart';
 import '../widgets/common.dart';
 import 'help_screen.dart';
+import '../l10n/l10n.dart';
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+List<String> get _months => [tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')];
 
 String _initials(String name) => name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
 
@@ -19,7 +20,7 @@ int _daysAgo(DateTime t) {
 
 String _short(DateTime t) => switch (_daysAgo(t)) {
       0 => timeLabel(t),
-      1 => 'Yesterday',
+      1 => tr('Yesterday'),
       _ => '${t.day} ${_months[t.month - 1]}',
     };
 
@@ -62,11 +63,11 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Messages'), actions: const [HelpButton('reply-parents')]),
+      appBar: AppBar(title: Text(tr('Messages')), actions: const [HelpButton('reply-parents')]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _new,
         icon: const Icon(Icons.edit_outlined),
-        label: const Text('Message a family'),
+        label: Text(tr('Message a family')),
       ),
       body: FutureBuilder(
         future: _data,
@@ -79,7 +80,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   const Icon(Icons.wifi_off, color: badRed, size: 40),
                   const SizedBox(height: 8),
                   Text(errorText(snap.error!), textAlign: TextAlign.center),
-                  TextButton(onPressed: _reload, child: const Text('Retry')),
+                  TextButton(onPressed: _reload, child: Text(tr('Retry'))),
                 ]),
               ),
             );
@@ -90,16 +91,16 @@ class _MessagesScreenState extends State<MessagesScreen> {
             onRefresh: _reload,
             child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
               if (list.isEmpty)
-                const Card(
+                Card(
                   child: Padding(
                     padding: EdgeInsets.all(20),
                     child: Column(children: [
                       Icon(Icons.forum_outlined, size: 44, color: accent),
                       SizedBox(height: 10),
-                      Text('No messages yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      Text(tr('No messages yet'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                       SizedBox(height: 4),
                       Text(
-                        'Parents of your classes can write to you here, and you can write to any family in your classes.',
+                        tr('Parents of your classes can write to you here, and you can write to any family in your classes.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.black54),
                       ),
@@ -117,10 +118,10 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   ]),
                 ),
               const SizedBox(height: 14),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6),
                 child: Text(
-                  'Messages are kept by the school and the office can read them. Please keep to school matters and reply during school hours.',
+                  tr('Messages are kept by the school and the office can read them. Please keep to school matters and reply during school hours.'),
                   style: TextStyle(color: Colors.black54, fontSize: 13),
                 ),
               ),
@@ -218,7 +219,7 @@ class _PickFamilyScreenState extends State<PickFamilyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Message a family')),
+      appBar: AppBar(title: Text(tr('Message a family'))),
       body: FutureBuilder(
         future: _data,
         builder: (context, snap) {
@@ -228,13 +229,13 @@ class _PickFamilyScreenState extends State<PickFamilyScreen> {
           final q = _q.trim().toLowerCase();
           return ListView(padding: const EdgeInsets.all(16), children: [
             TextField(
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search a student or parent'),
+              decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Search a student or parent')),
               onChanged: (v) => setState(() => _q = v),
             ),
             if (classes.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('You have no classes yet. The school office assigns teachers to classes.', textAlign: TextAlign.center),
+                child: Text(tr('You have no classes yet. The school office assigns teachers to classes.'), textAlign: TextAlign.center),
               ),
             for (final c in classes) ...[
               Builder(builder: (context) {
@@ -294,11 +295,11 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _sending = false;
   Timer? _poll;
 
-  static const quickReplies = [
-    'Thank you, noted.',
-    'I will check and get back to you.',
-    'Please see me after school.',
-    'Well done, keep it up!',
+  static List<String> get quickReplies => [
+    tr('Thank you, noted.'),
+    tr('I will check and get back to you.'),
+    tr('Please see me after school.'),
+    tr('Well done, keep it up!'),
   ];
 
   @override
@@ -358,7 +359,7 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: t == null
-            ? const Text('Message')
+            ? Text(tr('Message'))
             : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t.studentName, overflow: TextOverflow.ellipsis),
                 Text(
@@ -374,7 +375,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ? const CircularProgressIndicator()
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       Text(errorText(_error!)),
-                      TextButton(onPressed: _load, child: const Text('Retry')),
+                      TextButton(onPressed: _load, child: Text(tr('Retry'))),
                     ]),
             )
           : Column(children: [
@@ -390,10 +391,10 @@ class _ChatScreenState extends State<ChatScreen> {
         const SizedBox(height: 30),
         const Icon(Icons.forum_outlined, size: 48, color: accent),
         const SizedBox(height: 10),
-        Text('Write to ${t.studentFirstName}\'s family', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr('Write to {0}\'s family', [t.studentFirstName]), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         Text(
-          t.guardians.isEmpty ? 'No parent account is linked to this student yet.' : 'Your message goes to ${t.guardians.join(' and ')}.',
+          t.guardians.isEmpty ? tr('No parent account is linked to this student yet.') : tr('Your message goes to {0}.', [t.guardians.join(' and ')]),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.black54),
         ),
@@ -407,7 +408,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final d = _daysAgo(m.createdAt);
       if (d != day) {
         day = d;
-        final label = d == 0 ? 'Today' : d == 1 ? 'Yesterday' : '${m.createdAt.day} ${_months[m.createdAt.month - 1]} ${m.createdAt.year}';
+        final label = d == 0 ? tr('Today') : d == 1 ? tr('Yesterday') : '${m.createdAt.day} ${_months[m.createdAt.month - 1]} ${m.createdAt.year}';
         items.add(Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Center(
@@ -422,10 +423,10 @@ class _ChatScreenState extends State<ChatScreen> {
       items.add(_Bubble(m: m));
       if (i == lastMine && i == t.messages.length - 1) {
         items.add(Align(
-          alignment: Alignment.centerRight,
+          alignment: AlignmentDirectional.centerEnd,
           child: Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Text(seen ? 'Seen' : 'Sent', style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
+            padding: const EdgeInsetsDirectional.only(end: 4),
+            child: Text(seen ? tr('Seen') : tr('Sent'), style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
           ),
         ));
       }
@@ -454,14 +455,14 @@ class _ChatScreenState extends State<ChatScreen> {
               children: [
                 for (final r in quickReplies)
                   Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ActionChip(label: Text(r), onPressed: _sending ? null : () => _send(r)),
                   ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 6, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 6, 8),
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(
                 child: TextField(
@@ -470,12 +471,12 @@ class _ChatScreenState extends State<ChatScreen> {
                   maxLines: 5,
                   maxLength: 2000,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(hintText: 'Message ${t.studentFirstName}\'s family', counterText: '', isDense: true),
+                  decoration: InputDecoration(hintText: tr('Message {0}\'s family', [t.studentFirstName]), counterText: '', isDense: true),
                 ),
               ),
               const SizedBox(width: 6),
               IconButton.filled(
-                tooltip: 'Send',
+                tooltip: tr('Send'),
                 onPressed: ready ? () => _send() : null,
                 icon: const Icon(Icons.send),
                 style: IconButton.styleFrom(minimumSize: const Size(50, 50)),
@@ -494,7 +495,7 @@ class _ChatScreenState extends State<ChatScreen> {
           margin: const EdgeInsets.all(12),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: const Color(0xFFFFF8E6), borderRadius: BorderRadius.circular(12)),
-          child: Text('${reason ?? 'Replies are closed.'} You can still read the messages.', style: const TextStyle(color: warnAmber, fontWeight: FontWeight.w600)),
+          child: Text(tr('{0} You can still read the messages.', [reason ?? tr('Replies are closed.')]), style: const TextStyle(color: warnAmber, fontWeight: FontWeight.w600)),
         ),
       );
 }
@@ -509,7 +510,7 @@ class _Bubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Align(
-        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
           child: Container(

@@ -10,6 +10,8 @@ import 'messages_screen.dart';
 import '../core/messaging.dart';
 import 'pos_screen.dart';
 import 'help_screen.dart';
+import '../l10n/l10n.dart';
+import '../widgets/language_switch.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -22,22 +24,23 @@ class HomeScreen extends StatelessWidget {
     void open(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('School Staff'),
+        title: Text(tr('School Staff')),
         actions: [
-          IconButton(tooltip: 'Help & guides', icon: const Icon(Icons.help_outline), onPressed: () => openHelp(context)),
-          IconButton(tooltip: 'This device', icon: const Icon(Icons.settings_outlined), onPressed: () => open(const DeviceScreen())),
+          const LanguageToggle(),
+          IconButton(tooltip: tr('Help & guides'), icon: const Icon(Icons.help_outline), onPressed: () => openHelp(context)),
+          IconButton(tooltip: tr('This device'), icon: const Icon(Icons.settings_outlined), onPressed: () => open(const DeviceScreen())),
         ],
       ),
       body: Column(children: [
         const StatusStrip(),
         Expanded(
           child: ListView(padding: const EdgeInsets.all(16), children: [
-            Text('Hello, ${user.name}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+            Text(tr('Hello, {0}', [user.name]), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             Text(
               st.ready
-                  ? '${st.roster.length} student cards on this device · updated ${clock(st.lastRefresh)}'
-                  : 'Downloading the card list…',
+                  ? tr('{0} student cards on this device · updated {1}', [st.roster.length, clock(st.lastRefresh)])
+                  : tr('Downloading the card list…'),
               style: const TextStyle(color: Colors.black54),
             ),
             const SizedBox(height: 20),
@@ -46,22 +49,22 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 12),
               const _MessagesCard(),
               const SizedBox(height: 20),
-              const Text('Scanning', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(tr('Scanning'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
             ],
             if (user.canScanAttendance)
               _ModeCard(
                 icon: Icons.directions_walk,
-                title: 'Gate & bus attendance',
-                text: 'Scan cards as children arrive, leave, or get on and off the bus. Parents are told straight away.',
+                title: tr('Gate & bus attendance'),
+                text: tr('Scan cards as children arrive, leave, or get on and off the bus. Parents are told straight away.'),
                 onTap: () => open(const GateScreen()),
               ),
             if (user.canScanAttendance && user.canSell) const SizedBox(height: 12),
             if (user.canSell)
               _ModeCard(
                 icon: Icons.storefront_outlined,
-                title: 'Canteen till',
-                text: 'Sell with the student card. Parent limits, blocked items and allergies are checked on every sale.',
+                title: tr('Canteen till'),
+                text: tr('Sell with the student card. Parent limits, blocked items and allergies are checked on every sale.'),
                 onTap: () => open(const PosScreen()),
               ),
             if (st.problems.isNotEmpty) ...[
@@ -70,7 +73,7 @@ class HomeScreen extends StatelessWidget {
                 color: const Color(0xFFFFF5F5),
                 child: ListTile(
                   leading: const Icon(Icons.report_problem_outlined, color: badRed),
-                  title: Text('${st.problems.length} offline ${st.problems.length == 1 ? 'record needs' : 'records need'} checking'),
+                  title: Text(plural(st.problems.length, '{0} offline record needs checking', '{0} offline records need checking')),
                   subtitle: Text(st.problems.first.error),
                   onTap: () => open(const DeviceScreen()),
                 ),
@@ -149,7 +152,7 @@ class _MyClassesState extends State<_MyClasses> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('My classes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      Text(tr('My classes'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       const SizedBox(height: 10),
       FutureBuilder(
         future: _data,
@@ -158,20 +161,20 @@ class _MyClassesState extends State<_MyClasses> {
             return Card(
               child: ListTile(
                 leading: const Icon(Icons.wifi_off, color: badRed),
-                title: const Text('Could not load your classes'),
-                subtitle: const Text('Classes need an internet connection.'),
-                trailing: TextButton(onPressed: _reload, child: const Text('Retry')),
+                title: Text(tr('Could not load your classes')),
+                subtitle: Text(tr('Classes need an internet connection.')),
+                trailing: TextButton(onPressed: _reload, child: Text(tr('Retry'))),
               ),
             );
           }
           final d = snap.data;
           if (d == null) return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
           if (d.classes.isEmpty) {
-            return const Card(
+            return Card(
               child: ListTile(
                 leading: Icon(Icons.info_outline),
-                title: Text('No classes assigned yet'),
-                subtitle: Text('The school office assigns teachers to classes.'),
+                title: Text(tr('No classes assigned yet')),
+                subtitle: Text(tr('The school office assigns teachers to classes.')),
               ),
             );
           }
@@ -181,7 +184,7 @@ class _MyClassesState extends State<_MyClasses> {
               for (final (i, c) in d.classes.indexed) ...[
                 if (i > 0) const Divider(height: 1, indent: 72),
                 ListTile(
-                  contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                  contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
                   leading: CircleAvatar(
                     radius: 24,
                     backgroundColor: (c.registerDone ? okGreen : warnAmber).withValues(alpha: 0.12),
@@ -190,11 +193,11 @@ class _MyClassesState extends State<_MyClasses> {
                   title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                   subtitle: Text(
                     [
-                      '${c.studentCount} ${c.studentCount == 1 ? 'student' : 'students'}',
-                      if (c.isClassTeacher) 'class teacher',
+                      plural(c.studentCount, '{0} student', '{0} students'),
+                      if (c.isClassTeacher) tr('class teacher'),
                       c.registerDone
-                          ? (c.absentToday == 0 ? 'register done, all in' : 'register done, ${c.absentToday} absent')
-                          : 'register not taken',
+                          ? (c.absentToday == 0 ? tr('register done, all in') : tr('register done, {0} absent', [c.absentToday]))
+                          : tr('register not taken'),
                     ].join(' · '),
                   ),
                   trailing: const Icon(Icons.chevron_right),
@@ -244,8 +247,8 @@ class _MessagesCardState extends State<_MessagesCard> {
     final n = _unread ?? 0;
     return _ModeCard(
       icon: Icons.forum_outlined,
-      title: n == 0 ? 'Messages' : 'Messages · $n new',
-      text: n == 0 ? 'Talk to the parents of your classes.' : 'Parents are waiting for a reply.',
+      title: n == 0 ? tr('Messages') : tr('Messages · {0} new', [n]),
+      text: n == 0 ? tr('Talk to the parents of your classes.') : tr('Parents are waiting for a reply.'),
       badge: n,
       onTap: () async {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MessagesScreen()));

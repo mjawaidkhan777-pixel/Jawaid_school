@@ -29,6 +29,12 @@ Help & guides
 |---|---|---|
 | ![](../docs/screenshots/staff-app/18-help.png) | ![](../docs/screenshots/staff-app/19-guide.png) | ![](../docs/screenshots/staff-app/20-guide-video.png) |
 
+In Urdu (one tap on "اردو" in the app bar or on the sign-in screen)
+
+| Home | Class register | Guide |
+|---|---|---|
+| ![](../docs/screenshots/staff-app/21-urdu-home.png) | ![](../docs/screenshots/staff-app/22-urdu-register.png) | ![](../docs/screenshots/staff-app/23-urdu-guide.png) |
+
 ## What it does
 
 **Teaching** (teachers, admin)
@@ -60,6 +66,8 @@ Help & guides
 - Offline scans and sales are saved and uploaded automatically when the connection returns (or press "Sync now"). They keep their real time, and uploading twice never doubles anything
 - Offline canteen sales are still refused for allergies and blocked cards, and are capped at Rs 500 each, because the balance can't be checked offline. Anything the server flags later is listed under "This device → Needs checking"
 - Staff cannot sign out while records are still waiting to upload
+
+**English or Urdu:** "English | اردو" on the sign-in screen, and a one-tap switch in the home screen's app bar. Urdu turns the layout right to left (Noto Naskh Arabic, bundled, OFL); card codes, marks and PINs stay left to right. Subject and exam names are the school's own and are not translated. The help guides follow the app's language. Text lives in `lib/l10n/ur.dart`; `test/l10n_test.dart` fails if any text on screen has no Urdu.
 
 **Reading cards:** the phone camera, a USB/Bluetooth handheld scanner (these type the code and press Enter, which is the fastest option at a busy gate), or typing the code.
 

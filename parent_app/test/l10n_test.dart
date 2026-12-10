@@ -23,7 +23,8 @@ void main() {
         final key = k
             .replaceAll(r"\'", "'")
             .replaceAll(r'\"', '"')
-            .replaceAll(r'\$', r'$');
+            .replaceAll(r'\$', r'$')
+            .replaceAll(r'\n', '\n');
         if (!urdu.containsKey(key)) missing.add('${f.path}: $key');
       }
     }

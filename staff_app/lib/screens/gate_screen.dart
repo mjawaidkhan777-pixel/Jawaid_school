@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../widgets/card_input.dart';
 import '../widgets/common.dart';
 import 'help_screen.dart';
+import '../l10n/l10n.dart';
 
 class GateScreen extends StatefulWidget {
   const GateScreen({super.key});
@@ -47,11 +48,11 @@ class _GateScreenState extends State<GateScreen> {
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Where is this scanner?'),
-        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'e.g. Main gate, Bus 4')),
+        title: Text(tr('Where is this scanner?')),
+        content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: tr('e.g. Main gate, Bus 4'))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Save')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('Save'))),
         ],
       ),
     );
@@ -63,7 +64,7 @@ class _GateScreenState extends State<GateScreen> {
     final st = AppScope.of(context).station;
     final counts = {for (final o in Outcome.values) o: _recent.where((r) => r.outcome == o).length};
     return Scaffold(
-      appBar: AppBar(title: const Text('Gate & bus'), actions: const [HelpButton('gate-scan')]),
+      appBar: AppBar(title: Text(tr('Gate & bus')), actions: const [HelpButton('gate-scan')]),
       body: Column(children: [
         const StatusStrip(),
         Expanded(
@@ -76,8 +77,8 @@ class _GateScreenState extends State<GateScreen> {
             ),
             const SizedBox(height: 8),
             Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(onPressed: _editLocation, icon: const Icon(Icons.place_outlined, size: 18), label: Text(st.location)),
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(onPressed: _editLocation, icon: const Icon(Icons.place_outlined, size: 18), label: Text(tr(st.location))),
             ),
             CardInput(busy: _busy, onCard: (t) => _scan(t), onCameraCard: (t) async => _panel(await _scan(t), compact: true)),
             const SizedBox(height: 16),
@@ -85,10 +86,10 @@ class _GateScreenState extends State<GateScreen> {
               Container(
                 padding: const EdgeInsets.all(28),
                 decoration: BoxDecoration(border: Border.all(color: const Color(0xFFD5DBE5)), borderRadius: BorderRadius.circular(16)),
-                child: const Column(children: [
+                child: Column(children: [
                   Icon(Icons.qr_code_scanner, size: 56, color: Colors.black26),
                   SizedBox(height: 8),
-                  Text('Ready. Scan a student card.', style: TextStyle(color: Colors.black54, fontSize: 16)),
+                  Text(tr('Ready. Scan a student card.'), style: TextStyle(color: Colors.black54, fontSize: 16)),
                 ]),
               )
             else
@@ -96,9 +97,11 @@ class _GateScreenState extends State<GateScreen> {
             if (_recent.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text(
-                'This session: ${counts[Outcome.ok]! + counts[Outcome.savedOffline]!} recorded'
-                '${counts[Outcome.duplicate]! > 0 ? ' · ${counts[Outcome.duplicate]} repeats' : ''}'
-                '${counts[Outcome.refused]! > 0 ? ' · ${counts[Outcome.refused]} refused' : ''}',
+                [
+                  tr('This session: {0} recorded', [counts[Outcome.ok]! + counts[Outcome.savedOffline]!]),
+                  if (counts[Outcome.duplicate]! > 0) tr('{0} repeats', [counts[Outcome.duplicate]]),
+                  if (counts[Outcome.refused]! > 0) tr('{0} refused', [counts[Outcome.refused]]),
+                ].join(' · '),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),

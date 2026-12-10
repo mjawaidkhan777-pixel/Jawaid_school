@@ -37,6 +37,7 @@ class Cards {
 class FakeServer {
   final List<http.Request> requests = [];
   String role = 'gate';
+  String? language;
   bool offline = false;
   int bilalBalance = 20000;
   final Set<String> scanned = {};
@@ -147,6 +148,9 @@ class FakeServer {
             {'id': 's3', 'name': 'Zainab Noor', 'admission_no': 'A-3', 'status': null, 'suggested': null, 'arrived_at': null, 'note': null},
           ],
         });
+      case ('PUT', '/me/language'):
+        language = body['language'] as String?;
+        return json({'language': language});
       case ('PUT', '/classes/g9/attendance'):
         savedRegister = body;
         final absent = (body['records'] as List).where((r) => (r as Map)['status'] != 'present').length;

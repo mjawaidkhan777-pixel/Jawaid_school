@@ -4,8 +4,9 @@ import '../api/api_client.dart';
 import '../app.dart';
 import '../core/format.dart';
 import '../core/models.dart';
+import '../l10n/l10n.dart';
 
-String errorText(Object e) => e is ApiException ? e.message : 'Something went wrong. Please try again.';
+String errorText(Object e) => e is ApiException ? tr(e.message) : tr('Something went wrong. Please try again.');
 
 void showSnack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(text)));
@@ -19,8 +20,8 @@ class StatusStrip extends StatelessWidget {
     final st = AppScope.of(context).station;
     final color = st.online ? okGreen : offlineBlue;
     final text = st.online
-        ? (st.pendingCount == 0 ? 'Online · everything uploaded' : 'Online · ${st.pendingCount} waiting to upload')
-        : 'Offline · ${st.pendingCount} saved on this device, will upload when back online';
+        ? (st.pendingCount == 0 ? tr('Online · everything uploaded') : tr('Online · {0} waiting to upload', [st.pendingCount]))
+        : tr('Offline · {0} saved on this device, will upload when back online', [st.pendingCount]);
     return Material(
       color: color.withValues(alpha: 0.1),
       child: InkWell(
@@ -34,7 +35,7 @@ class StatusStrip extends StatelessWidget {
             if (st.syncing)
               const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
             else if (st.pendingCount > 0)
-              Text('Sync now', style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
+              Text(tr('Sync now'), style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
           ]),
         ),
       ),
@@ -43,10 +44,10 @@ class StatusStrip extends StatelessWidget {
 }
 
 ({Color color, IconData icon, String label}) outcomeStyle(Outcome o) => switch (o) {
-      Outcome.ok => (color: okGreen, icon: Icons.check_circle, label: 'OK'),
-      Outcome.duplicate => (color: warnAmber, icon: Icons.history, label: 'Already scanned'),
-      Outcome.savedOffline => (color: offlineBlue, icon: Icons.cloud_upload_outlined, label: 'Saved offline'),
-      Outcome.refused => (color: badRed, icon: Icons.block, label: 'Refused'),
+      Outcome.ok => (color: okGreen, icon: Icons.check_circle, label: tr('OK')),
+      Outcome.duplicate => (color: warnAmber, icon: Icons.history, label: tr('Already scanned')),
+      Outcome.savedOffline => (color: offlineBlue, icon: Icons.cloud_upload_outlined, label: tr('Saved offline')),
+      Outcome.refused => (color: badRed, icon: Icons.block, label: tr('Refused')),
     };
 
 /// The big coloured box staff glance at after each scan.
@@ -69,7 +70,7 @@ class ResultPanel extends StatelessWidget {
         const SizedBox(width: 16),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.label.toUpperCase(), style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: 1, fontSize: 12)),
+            Text(s.label.toUpperCase(), style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w700, letterSpacing: spaced(1), fontSize: 12)),
             const SizedBox(height: 2),
             Text(title, style: TextStyle(color: Colors.white, fontSize: compact ? 20 : 26, fontWeight: FontWeight.w800)),
             for (final l in lines) Text(l, style: const TextStyle(color: Colors.white, fontSize: 15)),

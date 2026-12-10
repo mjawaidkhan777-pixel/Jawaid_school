@@ -8,12 +8,13 @@ import '../widgets/common.dart';
 import 'marks_screen.dart';
 import 'student_profile.dart';
 import 'help_screen.dart';
+import '../l10n/l10n.dart';
 
 const _statuses = ['present', 'late', 'absent', 'leave'];
-const _long = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'leave': 'Leave'};
+Map<String, String> get _long => {'present': tr('Present'), 'late': tr('Late'), 'absent': tr('Absent'), 'leave': tr('Leave')};
 const _colors = {'present': okGreen, 'late': warnAmber, 'absent': badRed, 'leave': offlineBlue};
 
-String _err(Object e) => e is ApiException ? e.message : 'Something went wrong. Please try again.';
+String _err(Object e) => e is ApiException ? tr(e.message) : tr('Something went wrong. Please try again.');
 
 /// One class: the daily register, homework, exam marks and the syllabus.
 class ClassScreen extends StatelessWidget {
@@ -29,16 +30,16 @@ class ClassScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text(cls.name),
           actions: [
-            IconButton(tooltip: 'Help', icon: const Icon(Icons.help_outline), onPressed: () => openHelp(context)),
+            IconButton(tooltip: tr('Help'), icon: const Icon(Icons.help_outline), onPressed: () => openHelp(context)),
             IconButton(
-              tooltip: 'Health notes',
+              tooltip: tr('Health notes'),
               icon: const Icon(Icons.health_and_safety_outlined),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => ClassHealthScreen(classId: cls.id, className: cls.name)),
               ),
             ),
             IconButton(
-              tooltip: 'Send a notice to parents',
+              tooltip: tr('Send a notice to parents'),
               icon: const Icon(Icons.campaign_outlined),
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
@@ -47,14 +48,14 @@ class ClassScreen extends StatelessWidget {
               ),
             ),
           ],
-          bottom: const TabBar(
+          bottom: TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
             indicatorColor: Colors.white,
             indicatorWeight: 3,
             labelPadding: EdgeInsets.symmetric(horizontal: 4),
             labelStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-            tabs: [Tab(text: 'Register'), Tab(text: 'Homework'), Tab(text: 'Marks'), Tab(text: 'Syllabus')],
+            tabs: [Tab(text: tr('Register')), Tab(text: tr('Homework')), Tab(text: tr('Marks')), Tab(text: tr('Syllabus'))],
           ),
         ),
         body: TabBarView(children: [
@@ -131,7 +132,7 @@ class _RegisterTabState extends State<_RegisterTab> with AutomaticKeepAliveClien
       initialDate: current,
       firstDate: today.subtract(const Duration(days: 60)),
       lastDate: today,
-      helpText: 'Register for which day?',
+      helpText: tr('Register for which day?'),
     );
     if (picked == null) return;
     _date = isoDay(picked);
@@ -143,16 +144,16 @@ class _RegisterTabState extends State<_RegisterTab> with AutomaticKeepAliveClien
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Note for ${s.name.split(' ').first}'),
+        title: Text(tr('Note for {0}', [s.name.split(' ').first])),
         content: TextField(
           controller: c,
           autofocus: true,
           maxLength: 200,
-          decoration: const InputDecoration(hintText: 'e.g. Fever, family wedding'),
+          decoration: InputDecoration(hintText: tr('e.g. Fever, family wedding')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Done')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text(tr('Done'))),
         ],
       ),
     );
@@ -166,7 +167,7 @@ class _RegisterTabState extends State<_RegisterTab> with AutomaticKeepAliveClien
       final notes = {for (final e in _notes.entries) if (_status[e.key] != 'present') e.key: e.value};
       final told = await widget.teaching.saveRegister(widget.cls.id, r.date, _status, notes);
       if (!mounted) return;
-      showSnack(context, told == 0 ? 'Register saved.' : 'Register saved. $told ${told == 1 ? 'family was' : 'families were'} told.');
+      showSnack(context, told == 0 ? tr('Register saved.') : plural(told, 'Register saved. {0} family was told.', 'Register saved. {0} families were told.'));
       await _load();
     } catch (e) {
       if (mounted) showSnack(context, _err(e));
@@ -184,7 +185,7 @@ class _RegisterTabState extends State<_RegisterTab> with AutomaticKeepAliveClien
     }
     if (r == null) return const Center(child: CircularProgressIndicator());
     if (r.students.isEmpty) {
-      return const _Problem(text: 'No students in this class yet.');
+      return _Problem(text: tr('No students in this class yet.'));
     }
     final count = {for (final s in _statuses) s: _status.values.where((v) => v == s).length};
     final unmarked = r.students.where((s) => !_status.containsKey(s.id)).length;
@@ -202,30 +203,30 @@ class _RegisterTabState extends State<_RegisterTab> with AutomaticKeepAliveClien
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '${r.date == isoDay(DateTime.now()) ? 'Today, ' : ''}${dayLabel(r.date)}',
+                      r.date == isoDay(DateTime.now()) ? tr('Today, {0}', [dayLabel(r.date)]) : dayLabel(r.date),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                     ),
                   ),
-                  TextButton.icon(onPressed: _pickDate, icon: const Icon(Icons.edit_calendar_outlined), label: const Text('Change day')),
+                  TextButton.icon(onPressed: _pickDate, icon: const Icon(Icons.edit_calendar_outlined), label: Text(tr('Change day'))),
                 ]),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final s in _statuses) _CountChip(label: _long[s]!, n: count[s]!, color: _colors[s]!),
-                  if (unmarked > 0) _CountChip(label: 'Not marked', n: unmarked, color: Colors.black54),
+                  if (unmarked > 0) _CountChip(label: tr('Not marked'), n: unmarked, color: Colors.black54),
                 ]),
                 if (r.holiday != null) ...[
                   const SizedBox(height: 12),
-                  _Banner(icon: Icons.celebration_outlined, color: warnAmber, text: 'This day is a holiday: ${r.holiday}.'),
+                  _Banner(icon: Icons.celebration_outlined, color: warnAmber, text: tr('This day is a holiday: {0}.', [r.holiday])),
                 ],
                 if (r.taken) ...[
                   const SizedBox(height: 12),
-                  const _Banner(icon: Icons.check_circle_outline, color: okGreen, text: 'Register already saved. You can still correct it.'),
+                  _Banner(icon: Icons.check_circle_outline, color: okGreen, text: tr('Register already saved. You can still correct it.')),
                 ] else if (fromGate > 0) ...[
                   const SizedBox(height: 12),
                   _Banner(
                     icon: Icons.qr_code_scanner,
                     color: offlineBlue,
-                    text: '$fromGate ${fromGate == 1 ? 'child' : 'children'} scanned in at the gate, so already marked present. Check the rest.',
+                    text: plural(fromGate, '{0} child scanned in at the gate, so already marked present. Check the rest.', '{0} children scanned in at the gate, so already marked present. Check the rest.'),
                   ),
                 ],
                 if (unmarked > 0) ...[
@@ -237,7 +238,7 @@ class _RegisterTabState extends State<_RegisterTab> with AutomaticKeepAliveClien
                       }
                     }),
                     icon: const Icon(Icons.done_all),
-                    label: Text('Mark the other $unmarked present'),
+                    label: Text(tr('Mark the other {0} present', [unmarked])),
                   ),
                 ],
               ]),
@@ -272,7 +273,7 @@ class _RegisterTabState extends State<_RegisterTab> with AutomaticKeepAliveClien
               icon: _saving
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                   : const Icon(Icons.save_outlined),
-              label: Text(unmarked > 0 ? 'Mark $unmarked more to save' : (r.taken ? 'Save changes' : 'Save register')),
+              label: Text(unmarked > 0 ? tr('Mark {0} more to save', [unmarked]) : (r.taken ? tr('Save changes') : tr('Save register'))),
             ),
           ),
         ),
@@ -293,11 +294,11 @@ class _StudentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = status == null ? Colors.black26 : _colors[status]!;
     final sub = [
-      if (s.arrivedAt != null) 'Gate ${timeLabel(s.arrivedAt!)}' else 'Not scanned at the gate',
+      if (s.arrivedAt != null) tr('Gate {0}', [timeLabel(s.arrivedAt!)]) else tr('Not scanned at the gate'),
       if (note != null && note!.isNotEmpty) note!,
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 10, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
@@ -321,7 +322,7 @@ class _StudentRow extends StatelessWidget {
             ),
           ),
           if (status != null && status != 'present')
-            IconButton(tooltip: 'Add a note', onPressed: onNote, icon: const Icon(Icons.sticky_note_2_outlined, size: 22)),
+            IconButton(tooltip: tr('Add a note'), onPressed: onNote, icon: const Icon(Icons.sticky_note_2_outlined, size: 22)),
         ]),
         const SizedBox(height: 8),
         Row(children: [
@@ -425,7 +426,7 @@ class _Problem extends StatelessWidget {
             Text(text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
-              FilledButton.tonal(onPressed: onRetry, child: const Text('Try again')),
+              FilledButton.tonal(onPressed: onRetry, child: Text(tr('Try again'))),
             ],
           ]),
         ),
@@ -462,7 +463,7 @@ class _HomeworkTabState extends State<_HomeworkTab> with AutomaticKeepAliveClien
       builder: (_) => _HomeworkSheet(teaching: widget.teaching, cls: widget.cls),
     );
     if (saved == true) {
-      if (mounted) showSnack(context, 'Homework set. Parents have been told.');
+      if (mounted) showSnack(context, tr('Homework set. Parents have been told.'));
       _reload();
     }
   }
@@ -471,11 +472,11 @@ class _HomeworkTabState extends State<_HomeworkTab> with AutomaticKeepAliveClien
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Remove this homework?'),
+        title: Text(tr('Remove this homework?')),
         content: Text(h.title),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: badRed), onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep'))),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: badRed), onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Remove'))),
         ],
       ),
     );
@@ -496,7 +497,7 @@ class _HomeworkTabState extends State<_HomeworkTab> with AutomaticKeepAliveClien
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
-        label: const Text('Set homework'),
+        label: Text(tr('Set homework')),
       ),
       body: FutureBuilder<List<ClassHomework>>(
         future: _list,
@@ -504,7 +505,7 @@ class _HomeworkTabState extends State<_HomeworkTab> with AutomaticKeepAliveClien
           if (snap.hasError) return _Problem(text: _err(snap.error!), onRetry: _reload);
           final list = snap.data;
           if (list == null) return const Center(child: CircularProgressIndicator());
-          if (list.isEmpty) return const _Problem(text: 'No homework set in the last month.\nTap "Set homework" to add some.');
+          if (list.isEmpty) return _Problem(text: tr('No homework set in the last month.\nTap "Set homework" to add some.'));
           final today = isoDay(DateTime.now());
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -517,10 +518,10 @@ class _HomeworkTabState extends State<_HomeworkTab> with AutomaticKeepAliveClien
                 opacity: past ? 0.6 : 1,
                 child: Card(
                   child: ListTile(
-                    contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                    contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
                     title: Text(h.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text([h.subject, 'due ${dayLabel(h.dueOn)}', if (!h.mine && h.teacherName != null) h.teacherName!].join(' · ')),
-                    trailing: h.mine ? IconButton(tooltip: 'Remove', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(h)) : null,
+                    trailing: h.mine ? IconButton(tooltip: tr('Remove'), icon: const Icon(Icons.delete_outline), onPressed: () => _delete(h)) : null,
                   ),
                 ),
               );
@@ -561,7 +562,7 @@ class _HomeworkSheetState extends State<_HomeworkSheet> {
 
   Future<void> _save() async {
     if (_subject.text.trim().isEmpty || _title.text.trim().isEmpty) {
-      setState(() => _error = 'Choose a subject and write what to do.');
+      setState(() => _error = tr('Choose a subject and write what to do.'));
       return;
     }
     setState(() {
@@ -590,9 +591,9 @@ class _HomeworkSheetState extends State<_HomeworkSheet> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            Text('Set homework for ${widget.cls.name}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(tr('Set homework for {0}', [widget.cls.name]), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
-            const Text('Parents get an alert straight away.', style: TextStyle(color: Colors.black54)),
+            Text(tr('Parents get an alert straight away.'), style: TextStyle(color: Colors.black54)),
             const SizedBox(height: 16),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final s in _subjects)
@@ -603,20 +604,20 @@ class _HomeworkSheetState extends State<_HomeworkSheet> {
                 ),
             ]),
             const SizedBox(height: 12),
-            TextField(controller: _subject, decoration: const InputDecoration(labelText: 'Subject'), onChanged: (_) => setState(() {})),
+            TextField(controller: _subject, decoration: InputDecoration(labelText: tr('Subject')), onChanged: (_) => setState(() {})),
             const SizedBox(height: 12),
-            TextField(controller: _title, decoration: const InputDecoration(labelText: 'What to do', hintText: 'e.g. Exercise 4.2, questions 1–10')),
+            TextField(controller: _title, decoration: InputDecoration(labelText: tr('What to do'), hintText: tr('e.g. Exercise 4.2, questions 1–10'))),
             const SizedBox(height: 12),
-            TextField(controller: _details, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Details for parents (optional)')),
+            TextField(controller: _details, minLines: 2, maxLines: 4, decoration: InputDecoration(labelText: tr('Details for parents (optional)'))),
             const SizedBox(height: 16),
-            const Text('Due', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(tr('Due'), style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final (label, d) in [('Next school day', tomorrow), (weekdays[after.weekday - 1], after)])
+              for (final (label, d) in [(tr('Next school day'), tomorrow), (weekdays[after.weekday - 1], after)])
                 ChoiceChip(label: Text(label), selected: isoDay(_due) == isoDay(d), onSelected: (_) => setState(() => _due = d)),
               ActionChip(
                 avatar: const Icon(Icons.calendar_today_outlined, size: 18),
-                label: Text(isoDay(_due) == isoDay(tomorrow) || isoDay(_due) == isoDay(after) ? 'Other day' : dayLabel(isoDay(_due))),
+                label: Text(isoDay(_due) == isoDay(tomorrow) || isoDay(_due) == isoDay(after) ? tr('Other day') : dayLabel(isoDay(_due))),
                 onPressed: () async {
                   final p = await showDatePicker(context: context, initialDate: _due, firstDate: now, lastDate: now.add(const Duration(days: 60)));
                   if (p != null) setState(() => _due = p);
@@ -632,7 +633,7 @@ class _HomeworkSheetState extends State<_HomeworkSheet> {
               onPressed: _busy ? null : _save,
               child: _busy
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                  : Text('Send to parents · due ${dayLabel(isoDay(_due))}'),
+                  : Text(tr('Send to parents · due {0}', [dayLabel(isoDay(_due))])),
             ),
           ]),
         ),
@@ -660,7 +661,7 @@ class _NoticeSheetState extends State<_NoticeSheet> {
 
   Future<void> _send() async {
     if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) {
-      setState(() => _error = 'Write a title and the message.');
+      setState(() => _error = tr('Write a title and the message.'));
       return;
     }
     setState(() => _busy = true);
@@ -668,7 +669,7 @@ class _NoticeSheetState extends State<_NoticeSheet> {
       await widget.teaching.sendNotice(widget.cls.id, _title.text.trim(), _body.text.trim());
       if (!mounted) return;
       Navigator.pop(context);
-      showSnack(context, 'Notice sent to ${widget.cls.name} parents.');
+      showSnack(context, tr('Notice sent to {0} parents.', [widget.cls.name]));
     } catch (e) {
       if (mounted) setState(() => _error = _err(e));
     } finally {
@@ -683,19 +684,19 @@ class _NoticeSheetState extends State<_NoticeSheet> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Text('Notice to ${widget.cls.name} parents', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(tr('Notice to {0} parents', [widget.cls.name]), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Text('It goes on their notice board and they get an alert.', style: TextStyle(color: Colors.black54)),
+              Text(tr('It goes on their notice board and they get an alert.'), style: TextStyle(color: Colors.black54)),
               const SizedBox(height: 16),
-              TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title', hintText: 'e.g. Museum trip on Friday')),
+              TextField(controller: _title, decoration: InputDecoration(labelText: tr('Title'), hintText: tr('e.g. Museum trip on Friday'))),
               const SizedBox(height: 12),
-              TextField(controller: _body, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Message')),
+              TextField(controller: _body, minLines: 3, maxLines: 6, decoration: InputDecoration(labelText: tr('Message'))),
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(_error!, style: const TextStyle(color: badRed, fontWeight: FontWeight.w600)),
               ],
               const SizedBox(height: 20),
-              FilledButton.icon(onPressed: _busy ? null : _send, icon: const Icon(Icons.send_outlined), label: const Text('Send notice')),
+              FilledButton.icon(onPressed: _busy ? null : _send, icon: const Icon(Icons.send_outlined), label: Text(tr('Send notice'))),
             ]),
           ),
         ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import '../l10n/l10n.dart';
 
 /// API base URL. Override per build:
 ///   flutter run --dart-define=API_BASE_URL=https://school.example.pk/api
@@ -43,6 +44,8 @@ class ApiClient {
 
   Map<String, String> get _headers => {
         'accept': 'application/json',
+        // The server answers in this language where it can (help guides).
+        'accept-language': Lang.code,
         if (token != null) 'authorization': 'Bearer $token',
       };
 
@@ -72,7 +75,7 @@ class ApiClient {
   /// Authenticated image download (QR codes). Works on web, where image headers are not supported.
   Future<Uint8List> bytes(String path) async {
     final res = await _guard(() => _http.get(_uri(path), headers: {if (token != null) 'authorization': 'Bearer $token'}));
-    if (res.statusCode >= 400) throw ApiException(res.statusCode, 'image', 'Could not load image');
+    if (res.statusCode >= 400) throw ApiException(res.statusCode, 'image', tr('Could not load image'));
     return res.bodyBytes;
   }
 
@@ -82,7 +85,7 @@ class ApiClient {
     } on ApiException {
       rethrow;
     } catch (_) {
-      throw ApiException(0, 'network', 'No connection to the school server. Check your internet and try again.');
+      throw ApiException(0, 'network', tr('No connection to the school server. Check your internet and try again.'));
     }
   }
 
