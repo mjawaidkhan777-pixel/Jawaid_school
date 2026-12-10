@@ -331,6 +331,18 @@ const out = await withTx(db, async (tx) => {
     );
   }
 
+  // ---------------------------------------------------------- help centre
+  // The standard guides ship with the app; this is one of the school's own.
+  await tx.query(
+    `INSERT INTO help_guides (school_id, audience, topic, title, summary, steps) VALUES ($1, 'parent', 'School life', $2, $3, $4)`,
+    [school, 'Our school uniform', 'What to wear each day, and where to buy it.', JSON.stringify([
+      'Boys: white shirt, grey trousers and black shoes.',
+      'Girls: white shirt, grey shalwar and white dupatta.',
+      'Winter (November to February): navy sweater with the school badge.',
+      'Buy the uniform at the school shop, open 8 to 10 am on school days.',
+    ])],
+  );
+
   const item = (name: string, category: string, price: number, allergens: string[] = []) =>
     tx.query('INSERT INTO pos_items (school_id, name, category, price_minor, allergens) VALUES ($1,$2,$3,$4,$5)', [school, name, category, price, allergens]);
   await item('Chicken sandwich', 'meals', 15_000);

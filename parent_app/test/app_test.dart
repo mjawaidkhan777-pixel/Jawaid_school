@@ -397,4 +397,47 @@ void main() {
     expect(server.contacts.map((c) => (c as Map)['name']), ['Imran Khan', 'Asad Khan']);
     expect(find.text('Asad Khan · uncle'), findsOneWidget);
   });
+
+  testWidgets('help: search the guides, read one and say it helped', (tester) async {
+    final server = await startApp(tester, signedIn: true);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Help & guides'));
+    await tester.pumpAndSettle();
+    expect(find.text('How can we help?'), findsOneWidget);
+    expect(find.text('Watch and learn'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'uniform');
+    await tester.pumpAndSettle();
+    expect(find.text('Our school uniform'), findsOneWidget); // the school's own guide
+    expect(find.text('Pay school fees'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing found'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'voucher');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pay school fees'));
+    await tester.pumpAndSettle();
+    expect(find.text('Watch the video'), findsOneWidget);
+    expect(find.text('Tap Pay now.'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Yes'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Yes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thank you! Glad it helped.'), findsOneWidget);
+    expect(server.helpAnswers, [true]);
+  });
+
+  testWidgets("help: a screen's ? button opens its own guide", (tester) async {
+    await startApp(tester, signedIn: true);
+    await tester.tap(find.text('Fees').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Help'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pay school fees'), findsOneWidget);
+    expect(find.text('Confirm in your payment app.'), findsOneWidget);
+    await tester.ensureVisible(find.text('See all help guides'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See all help guides'));
+    await tester.pumpAndSettle();
+    expect(find.text('How can we help?'), findsOneWidget);
+  });
 }

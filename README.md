@@ -26,6 +26,12 @@ A school management platform for parents, teachers, admins, the accounts office,
 
 ![Student profile](docs/screenshots/13-student-profile.png)
 
+**Help guides: short videos and step-by-step guides for every app**
+
+| | |
+|---|---|
+| ![Help guides](docs/screenshots/14-help-guides.png) | ![Guide with its video](docs/screenshots/15-help-guide-video.png) |
+
 ![Student ID card](docs/screenshots/5-student-id-card.png)
 
 ## What's built
@@ -39,6 +45,7 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **Attendance** | Gate, bus, library and exam scans; repeat scans within 2 minutes are ignored; parent notified ("Ahmed entered school at 7:52 AM"); student photo returned for staff to check. |
 | **Wallet / canteen** | Parent top-up (credited only after the gateway confirms), daily spending limit, PIN above an amount, blocked categories and items, automatic allergy blocking from the student profile, retry-safe purchases, offline POS sync (records and flags problems instead of losing sales), parent notified on every purchase. |
 | **Academics** | Class register pre-filled from gate scans, homework, notice board, school calendar. **Exams and report cards:** teachers add subject papers and enter marks in the Staff app (checks for over-the-total marks, half marks, absent); grades on the board scale (A1 from 80%, pass from 33% per subject), class position (shared on equal totals), class average and highest mark per subject, class teacher remarks and attendance on the card. The office publishes when marking is done; parents are alerted and marks lock until unpublished. **Syllabus:** topics per subject, ticked off as taught; parents see the progress. |
+| **Help centre** | 25 built-in guides for parents, teachers, the gate, the canteen and the office, written to match the screens word for word, with short silent screen recordings for the common tasks (pay fees, message a teacher, health notes, the register, homework, marks). A "?" on the busiest screens opens the right guide. The school can use its own video (YouTube, Vimeo, Drive), hide guides and add its own; "Was this helpful?" answers show the office what to improve. |
 | **Security** | Role-based access (admin, accountant, teacher, parent, canteen, gate), parents only see their own children, scrypt-hashed passwords and PINs, multi-tenant (`school_id` on every table), audit log. |
 
 ## Admin portal
@@ -58,6 +65,7 @@ React + Vite web app for admin and accounts staff (`portal/`):
 - **School calendar:** holidays, exams, meetings and events by month; parents see them in their app
 - **Notice board:** send a notice to the whole school or one class, pin important ones to the top, remove old ones
 - **Messages:** every parent–teacher conversation, searchable, read only. The office can look into a concern without asking for screenshots; reading does not mark anything as read, and nothing can be edited or deleted
+- **Help guides:** what the apps show under Help, by audience. Swap in your own video (for example in Urdu), hide a guide, write your own, and see which guides people found helpful
 - **Canteen items** and the **audit log**
 
 ## Run it
@@ -111,6 +119,7 @@ All routes are under `/api`.
 | Exams & results | `GET /exams`, `POST /exams`, `GET /exams/:id/progress`, `POST /exams/:id/publish`, `POST /exams/:id/unpublish`, `DELETE /exams/:id`, `GET /classes/:id/exams/:examId`, `POST /classes/:id/exams/:examId/papers`, `DELETE /papers/:id`, `GET /papers/:id/marks`, `PUT /papers/:id/marks`, `PUT /exams/:id/remarks/:studentId` |
 | Messages | `GET /messages/contacts`, `GET /messages/unread`, `GET /conversations?q=` (office sees all), `POST /conversations` (open or start), `GET /conversations/:id`, `POST /conversations/:id/messages` |
 | Student profiles | `GET /students/:id/profile` (parents, office, the child's teachers), `PUT /students/:id/profile/details` (office), `PUT /students/:id/profile/health` and `PUT /students/:id/contacts` (office and parents), `GET /classes/:id/health` (teachers) |
+| Help centre | `GET /help?audience=&all=` (each person sees their own role's guides), `POST /help/:key/feedback`, `PUT /help/builtin/:slug` (own video, hide), `POST /help/guides`, `PUT /help/guides/:id`, `DELETE /help/guides/:id` (office); videos at `/media/help/*.mp4` |
 | Report cards | `GET /students/:id/report-cards`, `GET /students/:id/report-cards/:examId` (parents see published ones only) |
 | Syllabus | `GET /classes/:id/syllabus`, `POST /classes/:id/syllabus`, `PATCH /syllabus/:id`, `DELETE /syllabus/:id`, `GET /students/:id/syllabus` |
 | School calendar | `GET /calendar?from=&to=`, `POST /calendar` (admin), `DELETE /calendar/:id` |
@@ -120,14 +129,16 @@ All routes are under `/api`.
 
 ```
 backend/
-  migrations/*.sql             database schema (001 init … 009 profiles)
+  migrations/*.sql             database schema (001 init … 010 help)
   src/domain/siblingDiscount.ts discount engine (pure, fully unit-tested)
   src/domain/billing.ts        invoices + payments
   src/domain/wallet.ts         wallet + canteen purchase rules
   src/domain/results.ts        grades, totals and class positions
+  src/domain/helpGuides.ts     the built-in help guides
   src/lib/cardToken.ts         QR card signing / verification
   src/routes/*                 HTTP API
   test/*                       unit + end-to-end tests
+  media/help/*.mp4             help videos (screen recordings, about 30 seconds each)
 portal/
   src/pages/*                  one file per screen
   src/lib/api.ts               API client

@@ -7,6 +7,7 @@ import '../util/format.dart';
 import '../widgets/common.dart';
 import '../ui/kit.dart';
 import '../ui/tokens.dart';
+import 'help_screen.dart';
 
 /// Parent controls for the canteen wallet: daily limit, PIN, blocked categories and items.
 class WalletControlsScreen extends StatefulWidget {
@@ -109,7 +110,10 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
   Widget build(BuildContext context) {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.child.firstName}\'s canteen rules')),
+      appBar: AppBar(
+        title: Text('${widget.child.firstName}\'s canteen rules'),
+        actions: const [HelpButton('canteen')],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 100),
         children: [

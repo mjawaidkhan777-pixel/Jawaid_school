@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import 'flows.dart';
 import 'home_shell.dart';
 import 'voucher_screen.dart';
+import 'help_screen.dart';
 
 class FeesScreen extends StatelessWidget {
   const FeesScreen({super.key});
@@ -17,7 +18,10 @@ class FeesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fees')),
+      appBar: AppBar(
+        title: const Text('Fees'),
+        actions: const [HelpButton('pay-fees')],
+      ),
       body: AsyncView<(InvoiceSummary, List<Child>)>(
         load: () async => (await repo.invoices(), await repo.children()),
         builder: (context, data, reload) {

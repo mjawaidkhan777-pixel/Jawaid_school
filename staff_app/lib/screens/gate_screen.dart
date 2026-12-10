@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/models.dart';
 import '../widgets/card_input.dart';
 import '../widgets/common.dart';
+import 'help_screen.dart';
 
 class GateScreen extends StatefulWidget {
   const GateScreen({super.key});
@@ -62,7 +63,7 @@ class _GateScreenState extends State<GateScreen> {
     final st = AppScope.of(context).station;
     final counts = {for (final o in Outcome.values) o: _recent.where((r) => r.outcome == o).length};
     return Scaffold(
-      appBar: AppBar(title: const Text('Gate & bus')),
+      appBar: AppBar(title: const Text('Gate & bus'), actions: const [HelpButton('gate-scan')]),
       body: Column(children: [
         const StatusStrip(),
         Expanded(

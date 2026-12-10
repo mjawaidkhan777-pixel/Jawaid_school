@@ -10,6 +10,7 @@ import '../util/format.dart';
 import '../widgets/common.dart';
 import 'flows.dart';
 import 'home_shell.dart';
+import 'help_screen.dart';
 
 String _initials(String name) => name
     .split(' ')
@@ -26,7 +27,7 @@ class MessagesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('Messages')),
+      appBar: AppBar(title: const Text('Messages'), actions: const [HelpButton('message-teacher')]),
       body: AsyncView<(List<Conversation>, List<Child>)>(
         load: () async {
           final r = await Future.wait([repo.conversations(), repo.children()]);

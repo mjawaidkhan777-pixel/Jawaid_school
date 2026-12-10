@@ -16,6 +16,7 @@ const NAV: { to: string; label: string; icon: string; roles: string[]; section?:
   { to: '/notices', label: 'Notice board', icon: '✉', roles: ['admin'] },
   { to: '/messages', label: 'Messages', icon: '✆', roles: ['admin'] },
   { section: 'School', to: '/canteen', label: 'Canteen items', icon: '☕', roles: ['admin'] },
+  { to: '/help', label: 'Help guides', icon: '?', roles: ['admin', 'accountant'] },
   { to: '/audit', label: 'Audit log', icon: '⎘', roles: ['admin'] },
 ];
 

@@ -431,4 +431,43 @@ void main() {
     await settle(tester);
     expect(find.text('Allergic to peanuts'), findsOneWidget);
   });
+
+  testWidgets('help: a gate guard sees only their guides, and the gate screen has its own', (tester) async {
+    final h = await startApp(tester);
+    await signIn(tester);
+    await tester.tap(find.byTooltip('Help & guides'));
+    await settle(tester);
+    expect(find.text('Scan students at the gate or on the bus'), findsOneWidget);
+    expect(find.text('Take the class register'), findsNothing); // not a teacher
+    expect(find.text('Sell at the canteen till'), findsNothing);
+    expect(find.text('Pay school fees'), findsNothing); // parents' guides never show here
+    await tester.pageBack();
+    await settle(tester);
+
+    await tester.tap(find.text('Gate & bus attendance'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Help'));
+    await settle(tester);
+    expect(find.text('Hold the card up to the camera.'), findsOneWidget);
+    await tester.tap(find.text('Yes'));
+    await settle(tester);
+    expect(find.text('Thank you! Glad it helped.'), findsOneWidget);
+    expect(h.server.helpAnswers, [true]);
+  });
+
+  testWidgets('help: a teacher sees the register guide with its video', (tester) async {
+    await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    await tester.tap(find.byTooltip('Help & guides'));
+    await settle(tester);
+    expect(find.text('Classes'), findsOneWidget);
+    expect(find.text('Scan students at the gate or on the bus'), findsOneWidget); // teachers scan too
+    await tester.enterText(find.byType(TextField), 'register');
+    await tester.pumpAndSettle();
+    expect(find.text('Scan students at the gate or on the bus'), findsNothing);
+    await tester.tap(find.text('Take the class register'));
+    await settle(tester);
+    expect(find.text('Watch the video'), findsOneWidget);
+    expect(find.text('Tap Save register.'), findsOneWidget);
+  });
 }

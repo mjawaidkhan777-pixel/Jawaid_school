@@ -169,10 +169,9 @@ class ParentRepository {
   /// Opens (or starts) the conversation with a teacher about a child.
   Future<String> openConversation(String studentId, String teacherId) async =>
       ((await api.post('/conversations', {
-                'studentId': studentId,
-                'teacherId': teacherId,
-              }))
-              as Map<String, dynamic>)['id']
+            'studentId': studentId,
+            'teacherId': teacherId,
+          })) as Map<String, dynamic>)['id']
           as String;
 
   Future<ChatThread> thread(String id) async => ChatThread.fromJson(
@@ -184,19 +183,41 @@ class ParentRepository {
 
   // ------------------------------------------------------------ profile
 
-  Future<StudentProfile> profile(String studentId) async => StudentProfile.fromJson(
-    await api.get('/students/$studentId/profile') as Map<String, dynamic>,
-  );
-
-  Future<StudentProfile> saveHealth(String studentId, Health h) async => StudentProfile.fromJson(
-    await api.put('/students/$studentId/profile/health', h.toJson()) as Map<String, dynamic>,
-  );
-
-  Future<StudentProfile> saveContacts(String studentId, List<EmergencyContact> contacts) async =>
+  Future<StudentProfile> profile(String studentId) async =>
       StudentProfile.fromJson(
-        await api.put('/students/$studentId/contacts', {
-              'contacts': [for (final c in contacts) c.toJson()],
-            })
+        await api.get('/students/$studentId/profile') as Map<String, dynamic>,
+      );
+
+  Future<StudentProfile> saveHealth(String studentId, Health h) async =>
+      StudentProfile.fromJson(
+        await api.put('/students/$studentId/profile/health', h.toJson())
             as Map<String, dynamic>,
       );
+
+  Future<StudentProfile> saveContacts(
+    String studentId,
+    List<EmergencyContact> contacts,
+  ) async => StudentProfile.fromJson(
+    await api.put('/students/$studentId/contacts', {
+      'contacts': [for (final c in contacts) c.toJson()],
+    }) as Map<String, dynamic>,
+  );
+
+  Future<List<HelpGuide>> helpGuides() async {
+    final res = await api.get('/help') as Map<String, dynamic>;
+    return [
+      for (final g in res['guides'] as List)
+        HelpGuide.fromJson(g as Map<String, dynamic>),
+    ];
+  }
+
+  Future<void> helpFeedback(String key, {required bool helpful}) => api.post(
+    '/help/${Uri.encodeComponent(key)}/feedback',
+    {'helpful': helpful},
+  );
+
+  /// A full address for a link the server gives as a path (/media/help/pay-fees.mp4).
+  String mediaUrl(String url) => url.startsWith('/')
+      ? Uri.parse(api.baseUrl).resolve(url).toString()
+      : url;
 }

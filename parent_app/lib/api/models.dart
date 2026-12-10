@@ -397,7 +397,8 @@ class AppNotification {
     body: j['body'] as String,
     createdAt: _date(j['created_at'])!,
     read: j['read_at'] != null,
-    conversationId: (j['data'] as Map<String, dynamic>?)?['conversationId'] as String?,
+    conversationId:
+        (j['data'] as Map<String, dynamic>?)?['conversationId'] as String?,
   );
 }
 
@@ -1002,7 +1003,12 @@ class ChildTeachers {
 // ------------------------------------------------------------ profile
 
 class EmergencyContact {
-  EmergencyContact({required this.name, required this.relation, required this.phone, required this.canCollect});
+  EmergencyContact({
+    required this.name,
+    required this.relation,
+    required this.phone,
+    required this.canCollect,
+  });
   String name;
   String relation;
   String phone;
@@ -1015,7 +1021,12 @@ class EmergencyContact {
     canCollect: j['canCollect'] as bool? ?? false,
   );
 
-  Map<String, dynamic> toJson() => {'name': name, 'relation': relation, 'phone': phone, 'canCollect': canCollect};
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'relation': relation,
+    'phone': phone,
+    'canCollect': canCollect,
+  };
 }
 
 class Health {
@@ -1035,7 +1046,11 @@ class Health {
   final String? doctorPhone;
 
   bool get isEmpty =>
-      allergies.isEmpty && bloodGroup == null && conditions == null && medications == null && doctorName == null;
+      allergies.isEmpty &&
+      bloodGroup == null &&
+      conditions == null &&
+      medications == null &&
+      doctorName == null;
 
   factory Health.fromJson(Map<String, dynamic> j) => Health(
     allergies: _strings(j['allergies']),
@@ -1113,11 +1128,52 @@ class StudentProfile {
       homeAddress: s['homeAddress'] as String?,
       previousSchool: s['previousSchool'] as String?,
       health: Health.fromJson(j['health'] as Map<String, dynamic>),
-      contacts: [for (final c in j['contacts'] as List) EmergencyContact.fromJson(c as Map<String, dynamic>)],
+      contacts: [
+        for (final c in j['contacts'] as List)
+          EmergencyContact.fromJson(c as Map<String, dynamic>),
+      ],
       updatedAt: _date(u?['at']),
       updatedBy: u?['by'] as String?,
       canEditHealth: can['health'] as bool? ?? false,
       canEditContacts: can['contacts'] as bool? ?? false,
     );
   }
+}
+
+/// A help guide: a few short steps and, often, a short video.
+class HelpGuide {
+  HelpGuide({
+    required this.key,
+    required this.topic,
+    required this.title,
+    this.summary,
+    required this.steps,
+    this.videoUrl,
+    this.myAnswer,
+  });
+  final String key;
+  final String topic;
+  final String title;
+  final String? summary;
+  final List<String> steps;
+  final String? videoUrl;
+
+  /// What this person said to "Was this helpful?", if anything.
+  final bool? myAnswer;
+
+  /// Our own video file, played inside the app. Other links (YouTube…) open outside it.
+  bool get playsHere =>
+      videoUrl != null &&
+      (videoUrl!.startsWith('/media/') ||
+          videoUrl!.toLowerCase().endsWith('.mp4'));
+
+  factory HelpGuide.fromJson(Map<String, dynamic> j) => HelpGuide(
+    key: j['key'] as String,
+    topic: j['topic'] as String,
+    title: j['title'] as String,
+    summary: j['summary'] as String?,
+    steps: _strings(j['steps']),
+    videoUrl: j['videoUrl'] as String?,
+    myAnswer: j['myAnswer'] as bool?,
+  );
 }

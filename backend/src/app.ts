@@ -21,6 +21,8 @@ import academicsRoutes from './routes/academics.js';
 import resultsRoutes from './routes/results.js';
 import messageRoutes from './routes/messages.js';
 import profileRoutes from './routes/profiles.js';
+import helpRoutes from './routes/help.js';
+import { MEDIA_DIR } from './lib/media.js';
 
 export type Role = 'admin' | 'accountant' | 'teacher' | 'parent' | 'canteen' | 'gate';
 
@@ -142,9 +144,15 @@ export async function buildApp(config: AppConfig, db: Db, opts: { logger?: boole
       await api.register(resultsRoutes);
       await api.register(messageRoutes);
       await api.register(profileRoutes);
+      await api.register(helpRoutes);
     },
     { prefix: '/api' },
   );
+
+  // Help videos and other files that ship with the server.
+  if (existsSync(MEDIA_DIR)) {
+    await app.register(fastifyStatic, { root: MEDIA_DIR, prefix: '/media/', decorateReply: false, maxAge: '7d' });
+  }
 
   // Serve the built admin portal (single-page app) if it is present.
   if (opts.portalDir && existsSync(path.join(opts.portalDir, 'index.html'))) {

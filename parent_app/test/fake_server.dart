@@ -40,6 +40,7 @@ class FakeServer {
     'doctorName': null,
     'doctorPhone': null,
   };
+  final helpAnswers = <bool>[];
   List<dynamic> contacts = [
     {'name': 'Imran Khan', 'relation': 'father', 'phone': '+92 300 1234567', 'canCollect': true},
   ];
@@ -190,6 +191,31 @@ class FakeServer {
       case ('PUT', '/students/c2/contacts'):
         contacts = body['contacts'] as List;
         return json(_profile(health, contacts));
+      case ('GET', '/help'):
+        return json({
+          'guides': [
+            {
+              'key': 'pay-fees', 'builtIn': true, 'audience': 'parent', 'topic': 'Fees', 'title': 'Pay school fees',
+              'summary': 'Pay a fee voucher from your phone.', 'myAnswer': null,
+              'steps': ['Open the Fees tab and tap the voucher marked Due.', 'Tap Pay now.', 'Confirm in your payment app.'],
+              'videoUrl': '/media/help/pay-fees.mp4',
+            },
+            {
+              'key': 'message-teacher', 'builtIn': true, 'audience': 'parent', 'topic': 'Messages',
+              'title': 'Message a teacher', 'summary': null, 'myAnswer': null,
+              'steps': ['Open the Messages tab and tap New message.', 'Choose your child.', 'Type and send.'],
+              'videoUrl': 'https://www.youtube.com/watch?v=abc',
+            },
+            {
+              'key': 'g-uniform', 'builtIn': false, 'audience': 'parent', 'topic': 'School life',
+              'title': 'Our school uniform', 'summary': 'What to wear.', 'myAnswer': null,
+              'steps': ['White shirt, grey trousers or shalwar.'], 'videoUrl': null,
+            },
+          ],
+        });
+      case ('POST', '/help/pay-fees/feedback'):
+        helpAnswers.add(body['helpful'] as bool);
+        return json({'ok': true});
       case ('GET', '/messages/unread'):
         return json({'count': messagesRead ? 0 : 1});
       case ('GET', '/conversations'):

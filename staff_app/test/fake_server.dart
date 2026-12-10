@@ -50,6 +50,7 @@ class FakeServer {
   final List<Map<String, dynamic>> sentMessages = [];
   final List<String> openedFor = [];
   bool convRead = false;
+  final List<bool> helpAnswers = [];
 
   List<http.Request> calls(String method, String path) => requests.where((r) => r.method == method && r.url.path == '/api$path').toList();
 
@@ -254,6 +255,20 @@ class FakeServer {
           ],
           'canEdit': {'details': false, 'health': false, 'contacts': false},
         });
+      case ('GET', '/help'):
+        Map<String, dynamic> g(String key, String audience, String topic, String title, List<String> steps, [String? video]) =>
+            {'key': key, 'builtIn': true, 'audience': audience, 'topic': topic, 'title': title, 'summary': null, 'steps': steps, 'videoUrl': video, 'myAnswer': null};
+        return json({
+          'guides': [
+            g('take-register', 'teacher', 'Classes', 'Take the class register', ['Tap your class.', 'Tap Save register.'], '/media/help/take-register.mp4'),
+            g('gate-scan', 'gate', 'Scanning', 'Scan students at the gate or on the bus', ['Tap Gate & bus attendance.', 'Hold the card up to the camera.']),
+            g('canteen-till', 'canteen', 'Canteen', 'Sell at the canteen till', ['Tap items.', 'Tap Charge.']),
+            g('pay-fees', 'parent', 'Fees', 'Pay school fees', ['Open Fees.']),
+          ],
+        });
+      case ('POST', '/help/gate-scan/feedback'):
+        helpAnswers.add(body['helpful'] as bool);
+        return json({'ok': true});
       case ('GET', '/messages/unread'):
         return json({'count': convRead ? 0 : 1});
       case ('GET', '/conversations'):

@@ -6,6 +6,7 @@ import '../ui/kit.dart';
 import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
+import 'help_screen.dart';
 
 const _bloodGroups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -35,7 +36,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile & health')),
+      appBar: AppBar(title: const Text('Profile & health'), actions: const [HelpButton('profile-health')]),
       body: AsyncView<StudentProfile>(
         key: ValueKey(_version),
         load: () => repo.profile(widget.childId),

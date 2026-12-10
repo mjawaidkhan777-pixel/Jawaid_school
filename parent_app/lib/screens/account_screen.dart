@@ -7,6 +7,8 @@ import '../ui/tokens.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
+import 'help_screen.dart';
+
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
@@ -50,6 +52,17 @@ class AccountScreen extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          const SectionHeader('Help'),
+          Surface(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: _Row(
+              icon: Icons.menu_book_rounded,
+              color: const Color(0xFF8B5CF6),
+              title: 'Help & guides',
+              subtitle: 'Short videos and step-by-step guides',
+              onTap: () => openHelp(context),
             ),
           ),
           if (school != null) ...[

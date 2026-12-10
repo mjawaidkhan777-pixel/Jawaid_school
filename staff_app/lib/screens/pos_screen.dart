@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/models.dart';
 import '../widgets/card_input.dart';
 import '../widgets/common.dart';
+import 'help_screen.dart';
 
 class PosScreen extends StatefulWidget {
   const PosScreen({super.key});
@@ -124,7 +125,7 @@ class _PosScreenState extends State<PosScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Canteen till')),
+      appBar: AppBar(title: const Text('Canteen till'), actions: const [HelpButton('canteen-till')]),
       body: Column(children: [
         const StatusStrip(),
         Expanded(

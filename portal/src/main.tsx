@@ -23,6 +23,7 @@ import Grading from './pages/Grading';
 import Messages from './pages/Messages';
 import StudentProfile from './pages/StudentProfile';
 import ReportCards from './pages/ReportCards';
+import HelpGuides from './pages/HelpGuides';
 import './styles.css';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -53,6 +54,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="grading" element={<Grading />} />
           <Route path="messages" element={<Messages />} />
           <Route path="exams/:examId/classes/:classId/report-cards" element={<ReportCards />} />
+          <Route path="help" element={<HelpGuides />} />
           <Route path="audit" element={<Audit />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

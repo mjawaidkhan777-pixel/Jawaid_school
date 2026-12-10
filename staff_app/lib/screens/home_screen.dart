@@ -9,6 +9,7 @@ import 'gate_screen.dart';
 import 'messages_screen.dart';
 import '../core/messaging.dart';
 import 'pos_screen.dart';
+import 'help_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -23,6 +24,7 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('School Staff'),
         actions: [
+          IconButton(tooltip: 'Help & guides', icon: const Icon(Icons.help_outline), onPressed: () => openHelp(context)),
           IconButton(tooltip: 'This device', icon: const Icon(Icons.settings_outlined), onPressed: () => open(const DeviceScreen())),
         ],
       ),

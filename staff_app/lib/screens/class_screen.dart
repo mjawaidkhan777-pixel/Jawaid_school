@@ -7,6 +7,7 @@ import '../core/teaching.dart';
 import '../widgets/common.dart';
 import 'marks_screen.dart';
 import 'student_profile.dart';
+import 'help_screen.dart';
 
 const _statuses = ['present', 'late', 'absent', 'leave'];
 const _long = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'leave': 'Leave'};
@@ -28,6 +29,7 @@ class ClassScreen extends StatelessWidget {
         appBar: AppBar(
           title: Text(cls.name),
           actions: [
+            IconButton(tooltip: 'Help', icon: const Icon(Icons.help_outline), onPressed: () => openHelp(context)),
             IconButton(
               tooltip: 'Health notes',
               icon: const Icon(Icons.health_and_safety_outlined),

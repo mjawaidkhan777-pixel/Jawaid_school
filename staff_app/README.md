@@ -23,6 +23,12 @@ student ID card, and teachers take the class register, set homework and send not
 |---|---|
 | ![](../docs/screenshots/staff-app/16-class-health.png) | ![](../docs/screenshots/staff-app/17-student-profile.png) |
 
+Help & guides
+
+| Guides for this person | A guide | Its video |
+|---|---|---|
+| ![](../docs/screenshots/staff-app/18-help.png) | ![](../docs/screenshots/staff-app/19-guide.png) | ![](../docs/screenshots/staff-app/20-guide-video.png) |
+
 ## What it does
 
 **Teaching** (teachers, admin)
@@ -36,6 +42,7 @@ student ID card, and teachers take the class register, set homework and send not
 - **Syllabus:** add topics per subject (one after another) and tick them off as they are taught; parents see the progress
 - **Health & emergency contacts:** a "Health notes" button on each class lists every child with allergies, conditions or medicines (for trips and sports day). Tapping a child's name in the register opens their profile: a red allergy warning, health notes, and who to call, with a call button and who may collect the child
 - **Messages:** the home screen shows how many parents are waiting for a reply. Teachers read and answer parents, or find any student in their classes (search by child or parent) and write to the family. One-tap quick replies ("Thank you, noted.", "I will check and get back to you."). Replies close if the teacher stops teaching the class; the history stays
+- **Help & guides:** the "?" on the home screen lists the guides for what this person does (teachers, gate staff and the canteen each see their own), with search, short silent videos that play in the app or full screen, and numbered steps. The gate, the canteen till, a class and Messages each have a "?" for their own guide
 
 **Gate & bus** (gate staff, teachers, admin)
 - Arrived / Left / Boarded bus / Got off bus, with the scanner's place (e.g. "Main gate", "Bus 4")

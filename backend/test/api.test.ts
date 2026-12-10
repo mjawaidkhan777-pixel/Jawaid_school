@@ -1048,3 +1048,90 @@ describe('student profiles', () => {
     expect((await call('GET', `/classes/${ids.g2}/health`, 'teacher')).status).toBe(403);
   });
 });
+
+describe('help centre', () => {
+  it('shows each person the guides for their role', async () => {
+    const parent = await call('GET', '/help', 'parent');
+    expect(parent.status).toBe(200);
+    const audiences = new Set(parent.body.guides.map((g: { audience: string }) => g.audience));
+    expect([...audiences]).toEqual(['parent']);
+    const pay = parent.body.guides.find((g: { key: string }) => g.key === 'pay-fees');
+    expect(pay).toMatchObject({ builtIn: true, topic: 'Fees', title: 'Pay school fees', myAnswer: null });
+    expect(pay.steps.length).toBeGreaterThan(2);
+    expect(pay.feedback).toBeUndefined(); // only the office sees the totals
+    expect(new Set((await call('GET', '/help', 'teacher')).body.guides.map((g: { audience: string }) => g.audience))).toEqual(new Set(['teacher', 'gate']));
+    expect(new Set((await call('GET', '/help', 'gate')).body.guides.map((g: { audience: string }) => g.audience))).toEqual(new Set(['gate']));
+    const officeAll = await call('GET', '/help', 'admin');
+    expect(new Set(officeAll.body.guides.map((g: { audience: string }) => g.audience)).size).toBe(5);
+    const onlyCanteen = await call('GET', '/help?audience=canteen', 'accounts');
+    expect(onlyCanteen.body.guides.every((g: { audience: string }) => g.audience === 'canteen')).toBe(true);
+    // A parent cannot peek at staff guides.
+    expect((await call('GET', '/help?audience=teacher', 'parent')).body.guides).toEqual([]);
+  });
+
+  it('lets the office use its own video, hide a guide and add its own', async () => {
+    expect((await call('PUT', '/help/builtin/pay-fees', 'parent', { hidden: true })).status).toBe(403);
+    expect((await call('PUT', '/help/builtin/pay-fees', 'admin', { videoUrl: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await call('PUT', '/help/builtin/no-such-guide', 'admin', { hidden: true })).status).toBe(404);
+    expect((await call('PUT', '/help/builtin/pay-fees', 'admin', { videoUrl: 'https://www.youtube.com/watch?v=abc123' })).status).toBe(200);
+    expect((await call('PUT', '/help/builtin/lost-card', 'admin', { hidden: true })).status).toBe(200);
+    let guides = (await call('GET', '/help', 'parent')).body.guides;
+    expect(guides.find((g: { key: string }) => g.key === 'pay-fees')).toMatchObject({ videoUrl: 'https://www.youtube.com/watch?v=abc123', ownVideo: true });
+    expect(guides.some((g: { key: string }) => g.key === 'lost-card')).toBe(false);
+    // The office still sees hidden guides when it asks for all of them.
+    const all = (await call('GET', '/help?all=1', 'admin')).body.guides;
+    expect(all.find((g: { key: string }) => g.key === 'lost-card')).toMatchObject({ hidden: true });
+    // Hiding again keeps the video; clearing the video goes back to the standard one (none in tests).
+    expect((await call('PUT', '/help/builtin/pay-fees', 'admin', { hidden: false })).status).toBe(200);
+    expect((await call('GET', '/help', 'parent')).body.guides.find((g: { key: string }) => g.key === 'pay-fees').videoUrl).toBe('https://www.youtube.com/watch?v=abc123');
+    expect((await call('PUT', '/help/builtin/pay-fees', 'admin', { videoUrl: null })).status).toBe(200);
+    expect((await call('GET', '/help', 'parent')).body.guides.find((g: { key: string }) => g.key === 'pay-fees')).toMatchObject({ ownVideo: false });
+
+    expect((await call('POST', '/help/guides', 'admin', { audience: 'parent', topic: 'School life', title: 'Uniform', steps: [] })).status).toBe(400);
+    const made = await call('POST', '/help/guides', 'admin', {
+      audience: 'parent', topic: 'School life', title: 'Our school uniform', summary: 'What to wear, and where to buy it.',
+      steps: ['Boys: white shirt, grey trousers.', 'Girls: white shirt, grey shalwar.'], videoUrl: '',
+    });
+    expect(made.status).toBe(201);
+    ids.uniformGuide = made.body.id;
+    guides = (await call('GET', '/help', 'parent')).body.guides;
+    expect(guides.find((g: { key: string }) => g.key === made.body.id)).toMatchObject({ builtIn: false, title: 'Our school uniform', videoUrl: null });
+    expect((await call('GET', '/help', 'teacher')).body.guides.some((g: { key: string }) => g.key === made.body.id)).toBe(false);
+    const edit = await call('PUT', `/help/guides/${made.body.id}`, 'admin', {
+      audience: 'parent', topic: 'School life', title: 'School uniform', steps: ['White shirt, grey trousers or shalwar.'], videoUrl: 'https://vimeo.com/123',
+    });
+    expect(edit.status).toBe(200);
+    expect((await call('PUT', `/help/guides/${randomUUID()}`, 'admin', { audience: 'parent', topic: 'x', title: 'Nothing', steps: ['a'] })).status).toBe(404);
+    const log = await db.query(`SELECT action FROM audit_log WHERE entity = 'help_guide' ORDER BY created_at`);
+    expect(log.rows.map((r) => r.action)).toEqual(expect.arrayContaining(['help.guide_changed', 'help.guide_added']));
+  });
+
+  it('asks whether a guide helped and tells the office', async () => {
+    expect((await call('POST', '/help/pay-fees/feedback', 'parent', { helpful: false })).status).toBe(200);
+    expect((await call('POST', '/help/pay-fees/feedback', 'parent', { helpful: true })).status).toBe(200); // changed their mind
+    expect((await call('POST', '/help/pay-fees/feedback', 'otherParent', { helpful: false })).status).toBe(200);
+    expect((await call('POST', '/help/take-register/feedback', 'parent', { helpful: true })).status).toBe(404); // not a parent guide
+    expect((await call('POST', '/help/lost-card/feedback', 'parent', { helpful: true })).status).toBe(404); // hidden
+    expect((await call('GET', '/help', 'parent')).body.guides.find((g: { key: string }) => g.key === 'pay-fees').myAnswer).toBe(true);
+    const office = (await call('GET', '/help?audience=parent', 'admin')).body.guides.find((g: { key: string }) => g.key === 'pay-fees');
+    expect(office.feedback).toEqual({ helpful: 1, notHelpful: 1 });
+    // Removing a custom guide removes its answers too.
+    expect((await call('POST', `/help/${ids.uniformGuide}/feedback`, 'parent', { helpful: true })).status).toBe(200);
+    expect((await call('DELETE', `/help/guides/${ids.uniformGuide}`, 'parent')).status).toBe(403);
+    expect((await call('DELETE', `/help/guides/${ids.uniformGuide}`, 'admin')).status).toBe(200);
+    expect((await db.query('SELECT 1 FROM help_feedback WHERE guide_key = $1', [ids.uniformGuide])).rowCount).toBe(0);
+  });
+
+  it('every standard guide has steps and fits the screen', async () => {
+    const { BUILT_IN_GUIDES } = await import('../src/domain/helpGuides.js');
+    const slugs = new Set<string>();
+    for (const g of BUILT_IN_GUIDES) {
+      expect(slugs.has(g.slug)).toBe(false);
+      slugs.add(g.slug);
+      expect(g.steps.length).toBeGreaterThanOrEqual(3);
+      expect(g.steps.length).toBeLessThanOrEqual(6);
+      expect(g.title.length).toBeLessThanOrEqual(60);
+      for (const s of g.steps) expect(s.length).toBeLessThanOrEqual(160);
+    }
+  });
+});

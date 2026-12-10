@@ -26,6 +26,12 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 |---|---|---|
 | ![](../docs/screenshots/parent-app/21-profile.png) | ![](../docs/screenshots/parent-app/22-edit-health.png) | ![](../docs/screenshots/parent-app/23-emergency-contacts.png) |
 
+Help & guides: search, short videos, step-by-step guides
+
+| Help | Guide | Video playing |
+|---|---|---|
+| ![](../docs/screenshots/parent-app/24-help.png) | ![](../docs/screenshots/parent-app/25-guide.png) | ![](../docs/screenshots/parent-app/26-guide-video.png) |
+
 ## Design
 
 - **The school's own look.** The school's name, logo, motto and brand colour come from the server (`GET /api/auth/config`), so each school sees its own app. The colour is set in the admin settings; there is nothing to change in the app. It is cached, so the app still shows the right branding offline.
@@ -51,7 +57,8 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 - **School calendar:** holidays, exams, events and parent–teacher meetings
 - **Notice board:** school-wide and class notices, pinned ones first
 - **Alerts:** attendance (gate and class register), homework, results, purchases, vouchers and payments
-- **Account:** call or email the school office, change password, sign out
+- **Help & guides:** search; short silent videos (play in the app, full screen if wanted) with numbered steps underneath; a "?" on Fees, Messages, Profile & health and the canteen rules opens the guide for that screen; "Was this helpful?" goes to the office. The school's own guides (uniform, bus routes, …) show here too
+- **Account:** call or email the school office, change password, Help & guides, sign out
 
 Security: the login token is kept in the phone's secure storage (Android Keystore / iOS Keychain); staff accounts are refused; signing out clears it.
 
