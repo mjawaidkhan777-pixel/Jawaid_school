@@ -7,6 +7,7 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'academics_ui.dart';
+import '../l10n/l10n.dart';
 
 class _Data {
   _Data(this.children, this.homework);
@@ -30,7 +31,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('Homework')),
+      appBar: AppBar(title: Text(tr('Homework'))),
       body: AsyncView<_Data>(
         load: () async {
           final r = await Future.wait([repo.children(), repo.homework()]);
@@ -63,13 +64,13 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (groups.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: Gap.xl),
                         child: Surface(
                           child: EmptyState(
                             icon: Icons.task_alt_rounded,
-                            title: 'No homework due',
-                            message: 'New homework from the teachers will appear here, and you will get an alert.',
+                            title: tr('No homework due'),
+                            message: tr('New homework from the teachers will appear here, and you will get an alert.'),
                           ),
                         ),
                       ),
@@ -94,7 +95,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
                     ],
                     if (past.isNotEmpty) ...[
                       SectionHeader(
-                        'Earlier',
+                        tr('Earlier'),
                         padding: const EdgeInsets.fromLTRB(
                           4,
                           Gap.xl,
@@ -123,7 +124,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
   String _groupTitle(String iso) {
     final r = relativeDay(iso);
     final diff = daysFromToday(iso);
-    if (diff <= 1) return 'Due ${r.toLowerCase()}';
-    return 'Due ${diff < 7 ? '$r, ${dateRange(iso, iso)}' : r}';
+    if (diff <= 1) return tr('Due {0}', [r.toLowerCase()]);
+    return tr('Due {0}', [diff < 7 ? '$r, ${dateRange(iso, iso)}' : r]);
   }
 }

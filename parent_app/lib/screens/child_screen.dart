@@ -15,6 +15,7 @@ import 'profile_screen.dart';
 import 'results_screen.dart';
 import 'syllabus_screen.dart';
 import 'wallet_controls_screen.dart';
+import '../l10n/l10n.dart';
 
 class _ChildData {
   _ChildData(
@@ -99,7 +100,7 @@ class ChildScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SectionHeader('Class attendance'),
+                    SectionHeader(tr('Class attendance')),
                     _AttendanceCard(
                       data: d.attendance,
                       color: color,
@@ -109,18 +110,18 @@ class ChildScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SectionHeader('Learning'),
+                    SectionHeader(tr('Learning')),
                     _LearningCard(
                       child: d.child,
                       results: d.results,
                       syllabus: d.syllabus,
                       color: color,
                     ),
-                    const SectionHeader('Profile'),
+                    SectionHeader(tr('Profile')),
                     Surface(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: ListTile(
-                        contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+                        contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
                         leading: IconBadge(
                           d.child.allergies.isEmpty
                               ? Icons.badge_outlined
@@ -129,12 +130,12 @@ class ChildScreen extends StatelessWidget {
                               ? AppColors.info
                               : AppColors.danger,
                         ),
-                        title: const Text(
-                          'Profile & health',
+                        title: Text(
+                          tr('Profile & health'),
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
-                        subtitle: const Text(
-                          'Health notes, emergency contacts, details',
+                        subtitle: Text(
+                          tr('Health notes, emergency contacts, details'),
                         ),
                         trailing: const Icon(
                           Icons.chevron_right_rounded,
@@ -155,8 +156,8 @@ class ChildScreen extends StatelessWidget {
                       ),
                     ),
                     SectionHeader(
-                      'Homework due',
-                      action: d.homework.isEmpty ? null : 'See all',
+                      tr('Homework due'),
+                      action: d.homework.isEmpty ? null : tr('See all'),
                       onAction: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           builder: (_) => HomeworkScreen(childId: childId),
@@ -166,7 +167,7 @@ class ChildScreen extends StatelessWidget {
                     if (d.homework.isEmpty)
                       Surface(
                         child: Text(
-                          'No homework due for ${d.child.firstName}.',
+                          tr('No homework due for {0}.', [d.child.firstName]),
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
                             color: AppColors.ink2,
@@ -196,11 +197,11 @@ class ChildScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                    const SectionHeader('Gate & bus'),
+                    SectionHeader(tr('Gate & bus')),
                     _Timeline(scans: d.scans),
-                    const SectionHeader('Canteen activity'),
+                    SectionHeader(tr('Canteen activity')),
                     _Transactions(wallet: d.wallet),
-                    const SectionHeader('Student card'),
+                    SectionHeader(tr('Student card')),
                     _CardSection(
                       child: d.child,
                       color: color,
@@ -255,9 +256,9 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: IconButton(
-                  tooltip: 'Back',
+                  tooltip: tr('Back'),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white.withValues(alpha: 0.16),
                     foregroundColor: Colors.white,
@@ -328,19 +329,19 @@ class _WalletCard extends StatelessWidget {
     final low = wallet.balanceMinor < 10000;
     final rules = <(IconData, String)>[
       if (wallet.dailyLimitMinor != null)
-        (Icons.speed_rounded, '${money(wallet.dailyLimitMinor!)} a day'),
+        (Icons.speed_rounded, tr('{0} a day', [money(wallet.dailyLimitMinor!)])),
       if (wallet.pinSet && wallet.pinThresholdMinor != null)
-        (Icons.pin_rounded, 'PIN over ${money(wallet.pinThresholdMinor!)}'),
+        (Icons.pin_rounded, tr('PIN over {0}', [money(wallet.pinThresholdMinor!)])),
       if (wallet.blockedCategories.isNotEmpty ||
           wallet.blockedItemIds.isNotEmpty)
         (
           Icons.block_rounded,
-          '${wallet.blockedCategories.length + wallet.blockedItemIds.length} blocked',
+          tr('{0} blocked', [wallet.blockedCategories.length + wallet.blockedItemIds.length]),
         ),
       if (child.allergies.isNotEmpty)
         (
           Icons.health_and_safety_rounded,
-          'Allergy: ${child.allergies.join(', ')}',
+          tr('Allergy: {0}', [child.allergies.join(', ')]),
         ),
     ];
     return Surface(
@@ -350,14 +351,14 @@ class _WalletCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Canteen balance', style: text.labelMedium),
+              Text(tr('Canteen balance'), style: text.labelMedium),
               const SizedBox(width: 8),
               if (low)
-                const Expanded(
+                Expanded(
                   child: Align(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     child: Pill(
-                      'Running low',
+                      tr('Running low'),
                       tone: Tone.warning,
                       icon: Icons.trending_down_rounded,
                     ),
@@ -396,7 +397,7 @@ class _WalletCard extends StatelessWidget {
                     if (await topUpFlow(context, child)) await onChanged();
                   },
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('Top up'),
+                  label: Text(tr('Top up')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -412,7 +413,7 @@ class _WalletCard extends StatelessWidget {
                     await onChanged();
                   },
                   icon: const Icon(Icons.tune_rounded),
-                  label: const Text('Rules'),
+                  label: Text(tr('Rules')),
                 ),
               ),
             ],
@@ -441,22 +442,20 @@ class _Timeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (scans.isEmpty) {
-      return const Surface(
+      return Surface(
         child: EmptyState(
           icon: Icons.event_available_rounded,
-          title: 'No scans yet',
-          message: 'Each time the card is scanned at the gate or on the bus, it shows here.',
+          title: tr('No scans yet'),
+          message: tr('Each time the card is scanned at the gate or on the bus, it shows here.'),
         ),
       );
     }
     final groups = <String, List<ScanEvent>>{};
     for (final s in scans.take(30)) {
-      final w = whenLabel(s.scannedAt);
-      final day = w.startsWith('Today')
-          ? 'Today'
-          : (w.startsWith('Yesterday')
-                ? 'Yesterday'
-                : dateLabel(s.scannedAt.toIso8601String()));
+      final ago = daysFromToday(isoDay(s.scannedAt.toLocal()));
+      final day = ago == 0
+          ? tr('Today')
+          : (ago == -1 ? tr('Yesterday') : dateLabel(s.scannedAt.toIso8601String()));
       groups.putIfAbsent(day, () => []).add(s);
     }
     return Surface(
@@ -551,11 +550,11 @@ class _Transactions extends StatelessWidget {
   Widget build(BuildContext context) {
     final txns = wallet.transactions.take(15).toList();
     if (txns.isEmpty) {
-      return const Surface(
+      return Surface(
         child: EmptyState(
           icon: Icons.restaurant_rounded,
-          title: 'Nothing bought yet',
-          message: 'Purchases and top-ups will show here.',
+          title: tr('Nothing bought yet'),
+          message: tr('Purchases and top-ups will show here.'),
         ),
       );
     }
@@ -599,9 +598,9 @@ class _Transactions extends StatelessWidget {
                         Text(
                           [
                             whenLabel(t.occurredAt),
-                            if (t.offline) 'offline sale',
+                            if (t.offline) tr('offline sale'),
                             if (t.flagged != null)
-                              'needs checking: ${t.flagged!.replaceAll('_', ' ')}',
+                              tr('needs checking: {0}', [t.flagged!.replaceAll('_', ' ')]),
                           ].join(' · '),
                           style: TextStyle(
                             color: t.flagged != null
@@ -675,8 +674,8 @@ class _CardSection extends StatelessWidget {
               ),
               child: Stack(
                 children: [
-                  Positioned(
-                    right: -30,
+                  PositionedDirectional(
+                    end: -30,
                     bottom: -50,
                     child: Container(
                       width: 160,
@@ -685,8 +684,7 @@ class _CardSection extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: Colors.white.withValues(alpha: 0.07),
                       ),
-                    ),
-                  ),
+                    ),),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -706,7 +704,7 @@ class _CardSection extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Pill(active ? 'ACTIVE' : 'BLOCKED', onDark: true),
+                          Pill(active ? tr('ACTIVE') : tr('BLOCKED'), onDark: true),
                         ],
                       ),
                       const Spacer(),
@@ -760,8 +758,8 @@ class _CardSection extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             active
-                ? 'Used at the gate, on the bus and to pay in the canteen. If it is lost, block it straight away.'
-                : 'This card is blocked. The school office can print a new one.',
+                ? tr('Used at the gate, on the bus and to pay in the canteen. If it is lost, block it straight away.')
+                : tr('This card is blocked. The school office can print a new one.'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           if (active) ...[
@@ -775,7 +773,7 @@ class _CardSection extends StatelessWidget {
                 if (await blockCardFlow(context, child)) await onChanged();
               },
               icon: const Icon(Icons.block_rounded),
-              label: const Text('Block lost card'),
+              label: Text(tr('Block lost card')),
             ),
           ],
         ],
@@ -801,10 +799,10 @@ class _AttendanceCard extends StatelessWidget {
     final m = data.summary;
     final text = Theme.of(context).textTheme;
     final month = [
-      '${m.present} present',
-      if (m.late > 0) '${m.late} late',
-      if (m.absent > 0) '${m.absent} absent',
-      if (m.leave > 0) '${m.leave} leave',
+      tr('{0} present', [m.present]),
+      if (m.late > 0) tr('{0} late', [m.late]),
+      if (m.absent > 0) tr('{0} absent', [m.absent]),
+      if (m.leave > 0) tr('{0} on leave', [m.leave]),
     ].join(' · ');
     return Surface(
       onTap: onTap,
@@ -816,17 +814,17 @@ class _AttendanceCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('This school year', style: text.labelMedium),
+                Text(tr('This school year'), style: text.labelMedium),
                 const SizedBox(height: 2),
                 Text(
                   y.days == 0
-                      ? 'Nothing marked yet'
-                      : 'In class ${y.present + y.late} of ${y.days} days',
+                      ? tr('Nothing marked yet')
+                      : tr('In class {0} of {1} days', [y.present + y.late, y.days]),
                   style: text.titleMedium,
                 ),
                 if (m.days > 0) ...[
                   const SizedBox(height: 4),
-                  Text('This month: $month', style: text.bodySmall),
+                  Text(tr('This month: {0}', [month]), style: text.bodySmall),
                 ],
               ],
             ),
@@ -870,7 +868,7 @@ class _LearningCard extends StatelessWidget {
                       color: color,
                     ),
                   ),
-            contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
             leading: latest == null
                 ? const IconBadge(
                     Icons.workspace_premium_rounded,
@@ -878,12 +876,12 @@ class _LearningCard extends StatelessWidget {
                   )
                 : GradeBadge(latest.grade, percent: latest.percent),
             title: Text(
-              latest == null ? 'Results' : '${latest.name} results',
+              latest == null ? tr('Results') : '${latest.name} results',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
               latest == null
-                  ? 'No report cards yet'
+                  ? tr('No report cards yet')
                   : [
                       if (latest.percent != null)
                         '${latest.percent!.toStringAsFixed(1)}%',
@@ -899,21 +897,21 @@ class _LearningCard extends StatelessWidget {
           const Divider(indent: 72, endIndent: 16),
           ListTile(
             onTap: () => push(SyllabusScreen(childId: child.id)),
-            contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
             leading: PercentRing(
               percent: syllabus.total == 0 ? null : syllabus.percent.toDouble(),
               color: color,
               size: 44,
               stroke: 5,
             ),
-            title: const Text(
-              'Syllabus',
+            title: Text(
+              tr('Syllabus'),
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
               syllabus.total == 0
-                  ? 'Not added yet'
-                  : '${syllabus.done} of ${syllabus.total} topics covered',
+                  ? tr('Not added yet')
+                  : tr('{0} of {1} topics covered', [syllabus.done, syllabus.total]),
             ),
             trailing: const Icon(
               Icons.chevron_right_rounded,

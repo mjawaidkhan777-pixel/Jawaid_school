@@ -183,11 +183,13 @@ export default async function resultsRoutes(app: FastifyInstance) {
       }
       // Tell each family once per child who has marks in this exam.
       const notified = await tx.query(
-        `INSERT INTO notifications (school_id, user_id, category, title, body, data)
+        `INSERT INTO notifications (school_id, user_id, category, title, body, data, title_ur, body_ur)
          SELECT DISTINCT ON (u.id, s.id) u.school_id, u.id, 'results',
                 $2 || ' results for ' || s.first_name,
                 s.first_name || '''s report card for ' || $2 || ' is ready to view.',
-                jsonb_build_object('examId', $1::text, 'studentId', s.id)
+                jsonb_build_object('examId', $1::text, 'studentId', s.id),
+                s.first_name || ' کا نتیجہ: ' || $2,
+                s.first_name || ' کا رپورٹ کارڈ (' || $2 || ') دیکھنے کے لیے تیار ہے۔'
            FROM exam_marks m
            JOIN exam_papers p ON p.id = m.paper_id AND p.exam_id = $1
            JOIN students s ON s.id = m.student_id AND s.status = 'active'

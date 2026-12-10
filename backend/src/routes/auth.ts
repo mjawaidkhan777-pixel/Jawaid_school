@@ -14,8 +14,8 @@ const Login = z.object({
 export default async function authRoutes(app: FastifyInstance) {
   app.post('/auth/login', async (req) => {
     const body = Login.parse(req.body);
-    const { rows } = await app.db.query<{ id: string; role: Role; password_hash: string; full_name: string; is_active: boolean }>(
-      'SELECT id, role, password_hash, full_name, is_active FROM users WHERE school_id = $1 AND email = $2',
+    const { rows } = await app.db.query<{ id: string; role: Role; password_hash: string; full_name: string; is_active: boolean; language: string }>(
+      'SELECT id, role, password_hash, full_name, is_active, language FROM users WHERE school_id = $1 AND email = $2',
       [body.schoolId, body.email],
     );
     const u = rows[0];
@@ -24,7 +24,7 @@ export default async function authRoutes(app: FastifyInstance) {
       throw unauthorized('Invalid email or password');
     }
     const token = app.jwt.sign({ sub: u.id, schoolId: body.schoolId, role: u.role });
-    return { token, user: { id: u.id, name: u.full_name, role: u.role } };
+    return { token, user: { id: u.id, name: u.full_name, role: u.role, language: u.language } };
   });
 
   /**
@@ -40,7 +40,14 @@ export default async function authRoutes(app: FastifyInstance) {
   });
 
   app.get('/auth/me', { preHandler: app.requireRole() }, async (req) => {
-    const { rows } = await app.db.query('SELECT id, email, full_name, role, phone FROM users WHERE id = $1', [req.user.sub]);
+    const { rows } = await app.db.query('SELECT id, email, full_name, role, phone, language FROM users WHERE id = $1', [req.user.sub]);
     return rows[0];
+  });
+
+  /** The language the apps show ('en' or 'ur'). Alerts and help guides follow it. */
+  app.put('/me/language', { preHandler: app.requireRole() }, async (req) => {
+    const { language } = z.object({ language: z.enum(['en', 'ur']) }).parse(req.body);
+    await app.db.query('UPDATE users SET language = $2 WHERE id = $1', [req.user.sub, language]);
+    return { language };
   });
 }

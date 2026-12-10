@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/api_client.dart';
 import '../ui/kit.dart';
 import '../ui/tokens.dart';
+import '../l10n/l10n.dart';
 
 // Older names kept so every screen speaks the same colours.
 const kGood = AppColors.success;
@@ -12,7 +13,7 @@ const kMuted = AppColors.muted;
 const kLine = AppColors.line;
 
 String errorText(Object e) =>
-    e is ApiException ? e.message : 'Something went wrong. Please try again.';
+    e is ApiException ? tr(e.message) : tr('Something went wrong. Please try again.');
 
 void showSnack(BuildContext context, String text, {bool error = false}) {
   ScaffoldMessenger.of(context)
@@ -81,11 +82,11 @@ class _AsyncViewState<T> extends State<AsyncView<T>> {
       return Center(
         child: EmptyState(
           icon: Icons.wifi_off_rounded,
-          title: 'Could not load',
+          title: tr('Could not load'),
           message: errorText(_error!),
           action: FilledButton.tonal(
             onPressed: _reload,
-            child: const Text('Try again'),
+            child: Text(tr('Try again')),
           ),
         ),
       );
@@ -112,10 +113,10 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (status) {
-    'paid' => const Pill('Paid', tone: Tone.success, icon: Icons.check_rounded),
-    'partial' => const Pill('Part paid', tone: Tone.warning),
-    'unpaid' => const Pill('Unpaid', tone: Tone.danger),
-    'void' => const Pill('Cancelled'),
+    'paid' => Pill(tr('Paid'), tone: Tone.success, icon: Icons.check_rounded),
+    'partial' => Pill(tr('Part paid'), tone: Tone.warning),
+    'unpaid' => Pill(tr('Unpaid'), tone: Tone.danger),
+    'void' => Pill(tr('Cancelled')),
     _ => Pill(status),
   };
 }
@@ -147,7 +148,7 @@ Future<bool> confirm(
             Expanded(
               child: OutlinedButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
+                child: Text(tr('Cancel')),
               ),
             ),
             const SizedBox(width: 12),

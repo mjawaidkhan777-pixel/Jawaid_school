@@ -7,6 +7,7 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'academics_ui.dart';
+import '../l10n/l10n.dart';
 
 /// Each child's published report cards, newest first.
 class ResultsScreen extends StatefulWidget {
@@ -57,23 +58,23 @@ class _ResultsScreenState extends State<ResultsScreen> {
         ? Theme.of(context).colorScheme.primary
         : AppColors.kid(index);
     return Scaffold(
-      appBar: AppBar(title: const Text('Results')),
+      appBar: AppBar(title: Text(tr('Results'))),
       body: _error != null
           ? Center(
               child: EmptyState(
                 icon: Icons.wifi_off_rounded,
-                title: 'Could not load',
+                title: tr('Could not load'),
                 message: errorText(_error!),
               ),
             )
           : kids == null
           ? const SkeletonList()
           : child == null
-          ? const Center(
+          ? Center(
               child: EmptyState(
                 icon: Icons.family_restroom_rounded,
-                title: 'No children linked yet',
-                message: 'Please ask the school office to link your children to this account.',
+                title: tr('No children linked yet'),
+                message: tr('Please ask the school office to link your children to this account.'),
               ),
             )
           : ListView(
@@ -97,11 +98,11 @@ class _ResultsScreenState extends State<ResultsScreen> {
                         child: Surface(
                           child: EmptyState(
                             icon: Icons.wifi_off_rounded,
-                            title: 'Could not load',
+                            title: tr('Could not load'),
                             message: errorText(snap.error!),
                             action: FilledButton.tonal(
                               onPressed: () => setState(_load),
-                              child: const Text('Try again'),
+                              child: Text(tr('Try again')),
                             ),
                           ),
                         ),
@@ -117,9 +118,9 @@ class _ResultsScreenState extends State<ResultsScreen> {
                         child: Surface(
                           child: EmptyState(
                             icon: Icons.workspace_premium_rounded,
-                            title: 'No results yet',
+                            title: tr('No results yet'),
                             message:
-                                '${child.firstName}\'s report cards will appear here as soon as the school publishes them.',
+                                tr('{0}\'s report cards will appear here as soon as the school publishes them.', [child.firstName]),
                           ),
                         ),
                       );
@@ -146,7 +147,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                             onTap: () => open(cards.first),
                           ),
                           if (cards.length > 1) ...[
-                            const SectionHeader('Earlier'),
+                            SectionHeader(tr('Earlier')),
                             Surface(
                               padding: EdgeInsets.zero,
                               child: Column(
@@ -213,7 +214,7 @@ class _LatestCard extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${s.name} report card. Grade ${s.grade ?? 'not given'}, ${s.percent?.toStringAsFixed(1) ?? '–'} percent',
+          tr('{0} report card. Grade {1}, {2} percent', [s.name, s.grade ?? 'not given', s.percent?.toStringAsFixed(1) ?? '–']),
       excludeSemantics: true,
       child: Surface(
         onTap: onTap,
@@ -233,10 +234,10 @@ class _LatestCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'LATEST RESULT',
+                        tr('LATEST RESULT'),
                         style: onDark.copyWith(
                           fontSize: 11.5,
-                          letterSpacing: 1.1,
+                          letterSpacing: spaced(1.1),
                           fontWeight: FontWeight.w700,
                           color: Colors.white70,
                         ),
@@ -285,15 +286,15 @@ class _LatestCard extends StatelessWidget {
                     s.percent == null
                         ? '–'
                         : '${s.percent!.toStringAsFixed(1)}%',
-                    'Score',
+                    tr('Score'),
                   ),
                   stat(
                     s.position == null
                         ? '–'
                         : positionLabel(s.position, s.classSize),
-                    'In class',
+                    tr('In class'),
                   ),
-                  stat(s.passed == false ? 'Not yet' : 'Passed', 'Result'),
+                  stat(s.passed == false ? tr('Not yet') : tr('Passed'), tr('Result')),
                 ],
               ),
             ),
@@ -303,7 +304,7 @@ class _LatestCard extends StatelessWidget {
               children: [
                 Flexible(
                   child: Text(
-                    'Open report card',
+                    tr('Open report card'),
                     style: onDark.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -330,12 +331,12 @@ class _ResultRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     onTap: onTap,
-    contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+    contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 6, 12, 6),
     leading: GradeBadge(s.grade, percent: s.percent),
     title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
     subtitle: Text(
       [
-        if (s.percent != null) '${s.percent!.toStringAsFixed(1)}%',
+        if (s.percent != null) ltr('${s.percent!.toStringAsFixed(1)}%'),
         if (s.position != null) positionLabel(s.position, s.classSize),
       ].join(' · '),
     ),
@@ -371,7 +372,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Report card')),
+    appBar: AppBar(title: Text(tr('Report card'))),
     body: FutureBuilder<ReportCard>(
       future: _data,
       builder: (context, snap) {
@@ -379,14 +380,14 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
           return Center(
             child: EmptyState(
               icon: Icons.wifi_off_rounded,
-              title: 'Could not load',
+              title: tr('Could not load'),
               message: errorText(snap.error!),
               action: FilledButton.tonal(
                 onPressed: () => setState(() {
                   _data = AppScope.of(context).repo
                       .reportCard(widget.child.id, widget.examId);
                 }),
-                child: const Text('Try again'),
+                child: Text(tr('Try again')),
               ),
             ),
           );
@@ -397,7 +398,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
           padding: const EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 40),
           children: [
             _Header(r: r, child: widget.child, color: widget.color),
-            const SectionHeader('Subjects'),
+            SectionHeader(tr('Subjects')),
             Surface(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
               child: Column(
@@ -417,7 +418,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'The line on each bar is the class average.',
+                      tr('The line on each bar is the class average.'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -425,7 +426,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
               ),
             ),
             if (r.remark != null) ...[
-              const SectionHeader('Class teacher\'s remarks'),
+              SectionHeader(tr('Class teacher\'s remarks')),
               Surface(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,7 +446,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      '— ${r.remarkBy ?? r.classTeacher ?? 'Class teacher'}',
+                      '— ${r.remarkBy ?? r.classTeacher ?? tr('Class teacher')}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
                         color: AppColors.muted,
@@ -455,7 +456,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                 ),
               ),
             ],
-            const SectionHeader('Attendance this year'),
+            SectionHeader(tr('Attendance this year')),
             Surface(
               child: Row(
                 children: [
@@ -469,17 +470,15 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                   Expanded(
                     child: Text(
                       r.attendance.days == 0
-                          ? 'No register marked yet.'
-                          : 'In class ${r.attendance.present + r.attendance.late} of ${r.attendance.days} days'
-                                '${r.attendance.absent > 0 ? ' · absent ${r.attendance.absent}' : ''}'
-                                '${r.attendance.late > 0 ? ' · late ${r.attendance.late}' : ''}',
+                          ? tr('No register marked yet.')
+                          : tr('In class {0} of {1} days{2}{3}', [r.attendance.present + r.attendance.late, r.attendance.days, r.attendance.absent > 0 ? ' · absent ${r.attendance.absent}' : '', r.attendance.late > 0 ? ' · late ${r.attendance.late}' : '']),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
                 ],
               ),
             ),
-            const SectionHeader('How grades work'),
+            SectionHeader(tr('How grades work')),
             Surface(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -509,8 +508,8 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                           ),
                           child: Text(
                             i == 0
-                                ? '${b.grade}  ${b.min.round()}%+'
-                                : '${b.grade}  ${b.min.round()}–${(r.scale[i - 1].min - 1).round()}%',
+                                ? ltr('${b.grade}  ${b.min.round()}%+')
+                                : ltr('${b.grade}  ${b.min.round()}–${(r.scale[i - 1].min - 1).round()}%'),
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
@@ -523,7 +522,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'A subject is passed with ${r.passPercent.round()}% or more.',
+                    tr('A subject is passed with {0}% or more.', [r.passPercent.round()]),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -641,12 +640,12 @@ class _Header extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            r.gradeLabel ?? 'Not complete yet',
+                            r.gradeLabel ?? tr('Not complete yet'),
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${marksText(r.obtained)} out of ${marksText(r.maxMarks)} marks',
+                            tr('{0} out of {1} marks', [marksText(r.obtained), marksText(r.maxMarks)]),
                             style: const TextStyle(
                               color: AppColors.muted,
                               fontWeight: FontWeight.w600,
@@ -657,8 +656,8 @@ class _Header extends StatelessWidget {
                           if (r.passed != null)
                             Pill(
                               r.passed!
-                                  ? 'Passed every subject'
-                                  : 'Needs a retake in some subjects',
+                                  ? tr('Passed every subject')
+                                  : tr('Needs a retake in some subjects'),
                               tone: r.passed! ? Tone.success : Tone.danger,
                               icon: r.passed!
                                   ? Icons.verified_rounded
@@ -678,19 +677,19 @@ class _Header extends StatelessWidget {
                       r.percent == null
                           ? '–'
                           : '${r.percent!.toStringAsFixed(1)}%',
-                      'Score',
+                      tr('Score'),
                     ),
                     fact(
                       r.position == null
                           ? '–'
                           : positionLabel(r.position, r.classSize),
-                      'Position',
+                      tr('Position'),
                     ),
                     fact(
                       r.classAverage == null
                           ? '–'
                           : '${r.classAverage!.round()}%',
-                      'Class average',
+                      tr('Class average'),
                     ),
                   ],
                 ),
@@ -714,10 +713,10 @@ class _SubjectRow extends StatelessWidget {
         ? AppColors.danger
         : gradeColor(s.grade, s.percent);
     final score = s.absent
-        ? 'Absent'
+        ? tr('Absent')
         : s.obtained == null
-        ? 'Not marked'
-        : '${marksText(s.obtained!)} / ${marksText(s.maxMarks)}';
+        ? tr('Not marked')
+        : ltr('${marksText(s.obtained!)} / ${marksText(s.maxMarks)}');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
@@ -761,8 +760,8 @@ class _SubjectRow extends StatelessWidget {
                 Text(
                   [
                     if (s.classAverage != null)
-                      'Class average ${s.classAverage!.round()}%',
-                    if (s.highest != null) 'highest ${marksText(s.highest!)}',
+                      tr('Class average {0}%', [s.classAverage!.round()]),
+                    if (s.highest != null) tr('highest {0}', [marksText(s.highest!)]),
                   ].join(' · '),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

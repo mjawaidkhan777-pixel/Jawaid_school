@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import '../ui/kit.dart';
 import '../ui/tokens.dart';
 import 'help_screen.dart';
+import '../l10n/l10n.dart';
 
 /// Parent controls for the canteen wallet: daily limit, PIN, blocked categories and items.
 class WalletControlsScreen extends StatefulWidget {
@@ -60,7 +61,7 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
     if (_limitOn) {
       final v = parseRupees(_limit.text);
       if (v == null || v <= 0) {
-        return setState(() => _error = 'Enter a daily limit in rupees');
+        return setState(() => _error = tr('Enter a daily limit in rupees'));
       }
       changes['dailyLimitMinor'] = v;
     } else {
@@ -70,18 +71,18 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
       final t = parseRupees(_threshold.text);
       if (t == null) {
         return setState(
-          () => _error = 'Enter the amount above which the PIN is needed',
+          () => _error = tr('Enter the amount above which the PIN is needed'),
         );
       }
       changes['pinThresholdMinor'] = t;
       if (_pin.text.isNotEmpty) {
         if (!RegExp(r'^\d{4,6}$').hasMatch(_pin.text)) {
-          return setState(() => _error = 'PIN must be 4 to 6 digits');
+          return setState(() => _error = tr('PIN must be 4 to 6 digits'));
         }
         changes['pin'] = _pin.text;
       } else if (!widget.wallet.pinSet) {
         return setState(
-          () => _error = 'Choose a PIN for ${widget.child.firstName}',
+          () => _error = tr('Choose a PIN for {0}', [widget.child.firstName]),
         );
       }
     } else if (widget.wallet.pinSet) {
@@ -97,7 +98,7 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
       await AppScope.of(context).repo
           .updateWalletControls(widget.child.id, changes);
       if (!mounted) return;
-      showSnack(context, 'Canteen rules saved.');
+      showSnack(context, tr('Canteen rules saved.'));
       Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
@@ -111,16 +112,16 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
     final digits = [FilteringTextInputFormatter.digitsOnly];
     return Scaffold(
       appBar: AppBar(
-        title: Text('${widget.child.firstName}\'s canteen rules'),
+        title: Text(tr('{0}\'s canteen rules', [widget.child.firstName])),
         actions: const [HelpButton('canteen')],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 100),
         children: [
           Padding(
-            padding: const EdgeInsets.only(bottom: 16, left: 4),
+            padding: const EdgeInsetsDirectional.only(bottom: 16, start: 4),
             child: Text(
-              'You decide what ${widget.child.firstName} can buy. The canteen checks these on every sale.',
+              tr('You decide what {0} can buy. The canteen checks these on every sale.', [widget.child.firstName]),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
@@ -139,9 +140,9 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                     color: Color(0xFF0EA5E9),
                     size: 42,
                   ),
-                  title: const Text('Daily spending limit'),
-                  subtitle: const Text(
-                    'Purchases stop once the limit for the day is reached',
+                  title: Text(tr('Daily spending limit')),
+                  subtitle: Text(
+                    tr('Purchases stop once the limit for the day is reached'),
                   ),
                   value: _limitOn,
                   onChanged: (v) => setState(() => _limitOn = v),
@@ -150,11 +151,14 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: TextField(
+                      // Emails, passwords, phone numbers and amounts read left to right, even in Urdu.
+                      textDirection: TextDirection.ltr,
+                      textAlign: latinAlign,
                       controller: _limit,
                       inputFormatters: digits,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Limit per day',
+                      decoration: InputDecoration(
+                        labelText: tr('Limit per day'),
                         prefixText: 'Rs ',
                       ),
                     ),
@@ -173,9 +177,9 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                     color: Color(0xFF6366F1),
                     size: 42,
                   ),
-                  title: const Text('PIN for bigger purchases'),
+                  title: Text(tr('PIN for bigger purchases')),
                   subtitle: Text(
-                    '${widget.child.firstName} types the PIN at the counter',
+                    tr('{0} types the PIN at the counter', [widget.child.firstName]),
                   ),
                   value: _pinOn,
                   onChanged: (v) => setState(() => _pinOn = v),
@@ -187,11 +191,13 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                       children: [
                         Expanded(
                           child: TextField(
+                            textDirection: TextDirection.ltr,
+                            textAlign: latinAlign,
                             controller: _threshold,
                             inputFormatters: digits,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Above',
+                            decoration: InputDecoration(
+                              labelText: tr('Above'),
                               prefixText: 'Rs ',
                             ),
                           ),
@@ -199,6 +205,8 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextField(
+                            textDirection: TextDirection.ltr,
+                            textAlign: latinAlign,
                             controller: _pin,
                             inputFormatters: [
                               ...digits,
@@ -208,8 +216,8 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                             obscureText: true,
                             decoration: InputDecoration(
                               labelText: widget.wallet.pinSet
-                                  ? 'New PIN (optional)'
-                                  : 'PIN (4–6 digits)',
+                                  ? tr('New PIN (optional)')
+                                  : tr('PIN (4–6 digits)'),
                             ),
                           ),
                         ),
@@ -230,15 +238,15 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                   size: 42,
                 ),
                 title: Text(
-                  'Allergy protection: ${widget.child.allergies.join(', ')}',
+                  tr('Allergy protection: {0}', [widget.child.allergies.join(', ')]),
                 ),
-                subtitle: const Text(
-                  'Items containing these are always refused. The school office can update allergies.',
+                subtitle: Text(
+                  tr('Items containing these are always refused. The school office can update allergies.'),
                 ),
               ),
             ),
           ],
-          const SectionHeader('Block items'),
+          SectionHeader(tr('Block items')),
           FutureBuilder<List<CanteenItem>>(
             future: _items,
             builder: (context, snap) {
@@ -272,8 +280,8 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                         ),
                         subtitle: Text(
                           _blockedCats.contains(entry.key)
-                              ? 'Whole category blocked'
-                              : '${entry.value.length} item${entry.value.length == 1 ? '' : 's'}',
+                              ? tr('Whole category blocked')
+                              : plural(entry.value.length, '{0} item', '{0} items'),
                         ),
                         value: _blockedCats.contains(entry.key),
                         activeColor: kBad,
@@ -286,10 +294,9 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                       if (!_blockedCats.contains(entry.key))
                         for (final item in entry.value)
                           CheckboxListTile(
-                            contentPadding: const EdgeInsets.only(
-                              left: 40,
-                              right: 16,
-                            ),
+                            contentPadding: const EdgeInsetsDirectional.only(
+                              start: 40,
+                              end: 16,),
                             dense: true,
                             title: Text(item.name),
                             subtitle: Text(
@@ -327,7 +334,7 @@ class _WalletControlsScreenState extends State<WalletControlsScreen> {
                     height: 20,
                     child: CircularProgressIndicator(strokeWidth: 2.5),
                   )
-                : const Text('Save rules'),
+                : Text(tr('Save rules')),
           ),
         ),
       ),

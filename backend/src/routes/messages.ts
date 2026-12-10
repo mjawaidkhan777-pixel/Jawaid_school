@@ -331,8 +331,8 @@ export default async function messageRoutes(app: FastifyInstance) {
       const sender = (await tx.query<{ full_name: string }>('SELECT full_name FROM users WHERE id = $1', [u.sub])).rows[0];
       const snippet = body.length > 140 ? body.slice(0, 137).trimEnd() + '…' : body;
       await tx.query(
-        `INSERT INTO notifications (school_id, user_id, category, title, body, data)
-         SELECT $1, x.uid, 'message', $4, $5, $6::jsonb
+        `INSERT INTO notifications (school_id, user_id, category, title, body, data, title_ur, body_ur)
+         SELECT $1, x.uid, 'message', $4, $5, $6::jsonb, $8, $5
            FROM (SELECT $2::uuid AS uid
                  UNION SELECT fg.user_id FROM family_guardians fg JOIN users gu ON gu.id = fg.user_id AND gu.is_active
                         WHERE fg.family_id = $3) x
@@ -345,6 +345,7 @@ export default async function messageRoutes(app: FastifyInstance) {
           `${sender.full_name}: ${snippet}`,
           JSON.stringify({ conversationId: id, studentId: c.student_id }),
           u.sub,
+          `${c.first_name} کے بارے میں پیغام`,
         ],
       );
       return m.rows[0];

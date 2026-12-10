@@ -1,3 +1,32 @@
+import '../l10n/l10n.dart';
+
+const _monthsUr = [
+  'جنوری',
+  'فروری',
+  'مارچ',
+  'اپریل',
+  'مئی',
+  'جون',
+  'جولائی',
+  'اگست',
+  'ستمبر',
+  'اکتوبر',
+  'نومبر',
+  'دسمبر',
+];
+
+const _weekdaysUr = ['پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ', 'اتوار'];
+
+/// Full month name in the current language.
+String _month(int m) => Lang.isUrdu ? _monthsUr[m - 1] : _months[m - 1];
+
+/// Short month ("Jan"); Urdu has no short forms, so the full name.
+String _mon(int m) => Lang.isUrdu ? _monthsUr[m - 1] : _months[m - 1].substring(0, 3);
+
+String _weekday(int wd) => Lang.isUrdu ? _weekdaysUr[wd - 1] : _weekdays[wd - 1];
+
+String _wd(int wd) => Lang.isUrdu ? _weekdaysUr[wd - 1] : _weekdays[wd - 1].substring(0, 3);
+
 const _months = [
   'January',
   'February',
@@ -32,18 +61,23 @@ String money(int minor) {
 /// "2027-01-01" -> "January 2027"
 String monthLabel(String isoDate) {
   final d = DateTime.parse(isoDate);
-  return '${_months[d.month - 1]} ${d.year}';
+  return '${_month(d.month)} ${d.year}';
 }
 
 /// "2027-01-10" -> "10 Jan 2027"
 String dateLabel(String isoDate) {
   final d = DateTime.parse(isoDate);
-  return '${d.day} ${_months[d.month - 1].substring(0, 3)} ${d.year}';
+  return '${d.day} ${_mon(d.month)} ${d.year}';
 }
 
 String timeLabel(DateTime t) {
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
   final m = t.minute.toString().padLeft(2, '0');
+  if (Lang.isUrdu) {
+    // Urdu speakers say the part of the day: صبح (morning), دوپہر (afternoon), شام (evening), رات (night).
+    final part = t.hour < 4 ? 'رات' : t.hour < 12 ? 'صبح' : t.hour < 16 ? 'دوپہر' : t.hour < 19 ? 'شام' : 'رات';
+    return '$part $h:$m';
+  }
   return '$h:$m ${t.hour < 12 ? 'AM' : 'PM'}';
 }
 
@@ -53,12 +87,16 @@ String whenLabel(DateTime t, {DateTime? now}) {
   final today = DateTime(n.year, n.month, n.day);
   final day = DateTime(t.year, t.month, t.day);
   final diff = today.difference(day).inDays;
-  if (diff == 0) return 'Today ${timeLabel(t)}';
-  if (diff == 1) return 'Yesterday ${timeLabel(t)}';
-  return '${t.day} ${_months[t.month - 1].substring(0, 3)}, ${timeLabel(t)}';
+  if (diff == 0) return '${tr('Today')} ${timeLabel(t)}';
+  if (diff == 1) return '${tr('Yesterday')} ${timeLabel(t)}';
+  return '${t.day} ${_mon(t.month)}${Lang.isUrdu ? '،' : ','} ${timeLabel(t)}';
 }
 
 String ordinal(int n) {
+  if (Lang.isUrdu) {
+    const words = ['پہلا', 'دوسرا', 'تیسرا', 'چوتھا', 'پانچواں', 'چھٹا', 'ساتواں', 'آٹھواں', 'نواں', 'دسواں'];
+    return n >= 1 && n <= 10 ? words[n - 1] : '$nواں';
+  }
   if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
   return switch (n % 10) {
     1 => '${n}st',
@@ -68,13 +106,13 @@ String ordinal(int n) {
   };
 }
 
-const scanText = {
-  'gate_in': 'Arrived at school',
-  'gate_out': 'Left school',
-  'bus_board': 'Boarded the bus',
-  'bus_alight': 'Got off the bus',
-  'library': 'Visited the library',
-  'exam_entry': 'Entered the exam hall',
+Map<String, String> get scanText => {
+  'gate_in': tr('Arrived at school'),
+  'gate_out': tr('Left school'),
+  'bus_board': tr('Boarded the bus'),
+  'bus_alight': tr('Got off the bus'),
+  'library': tr('Visited the library'),
+  'exam_entry': tr('Entered the exam hall'),
 };
 
 /// Parses a rupee amount typed by a parent ("1,500" or "1500.50") to minor units.
@@ -88,7 +126,7 @@ int? parseRupees(String text) {
 
 String categoryLabel(String c) {
   final s = c.replaceAll('_', ' ');
-  return s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+  return tr(s.isEmpty ? s : s[0].toUpperCase() + s.substring(1));
 }
 
 const _weekdays = [
@@ -116,17 +154,17 @@ int daysFromToday(String isoDate, {DateTime? now}) {
 /// "Fri 11 Dec"
 String shortDay(String isoDate) {
   final d = DateTime.parse(isoDate);
-  return '${_weekdays[d.weekday - 1].substring(0, 3)} ${d.day} ${_months[d.month - 1].substring(0, 3)}';
+  return '${_wd(d.weekday)} ${d.day} ${_mon(d.month)}';
 }
 
 /// "Today", "Tomorrow", "Friday", "Mon 21 Dec", "Yesterday", "Thu 3 Dec".
 String relativeDay(String isoDate, {DateTime? now}) {
   final diff = daysFromToday(isoDate, now: now);
-  if (diff == 0) return 'Today';
-  if (diff == 1) return 'Tomorrow';
-  if (diff == -1) return 'Yesterday';
+  if (diff == 0) return tr('Today');
+  if (diff == 1) return tr('Tomorrow');
+  if (diff == -1) return tr('Yesterday');
   if (diff > 1 && diff < 7) {
-    return _weekdays[DateTime.parse(isoDate).weekday - 1];
+    return _weekday(DateTime.parse(isoDate).weekday);
   }
   return shortDay(isoDate);
 }
@@ -135,6 +173,9 @@ String relativeDay(String isoDate, {DateTime? now}) {
 String dueLabel(String isoDate, {DateTime? now}) {
   final diff = daysFromToday(isoDate, now: now);
   final r = relativeDay(isoDate, now: now);
+  if (Lang.isUrdu) {
+    return diff < 0 ? 'جمع ہونا تھا: $r' : 'جمع کریں: $r';
+  }
   return diff < 0
       ? 'Was due ${diff == -1 ? 'yesterday' : r}'
       : 'Due ${diff <= 1 ? r.toLowerCase() : r}';
@@ -144,14 +185,14 @@ String dueLabel(String isoDate, {DateTime? now}) {
 String dateRange(String from, String to) {
   String short(String iso) {
     final d = DateTime.parse(iso);
-    return '${d.day} ${_months[d.month - 1].substring(0, 3)}';
+    return '${d.day} ${_mon(d.month)}';
   }
 
   return from == to ? short(from) : '${short(from)} – ${short(to)}';
 }
 
 /// "Dec", "Jan" …
-String monthShort(int month) => _months[month - 1].substring(0, 3);
+String monthShort(int month) => _mon(month);
 
 /// "December 2026"
-String monthYear(DateTime d) => '${_months[d.month - 1]} ${d.year}';
+String monthYear(DateTime d) => '${_month(d.month)} ${d.year}';

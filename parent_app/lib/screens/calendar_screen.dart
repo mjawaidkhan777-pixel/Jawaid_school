@@ -7,6 +7,7 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'academics_ui.dart';
+import '../l10n/l10n.dart';
 
 /// What is coming up at school: holidays, exams, meetings and events, by month.
 class SchoolCalendarScreen extends StatelessWidget {
@@ -16,7 +17,7 @@ class SchoolCalendarScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('School calendar')),
+      appBar: AppBar(title: Text(tr('School calendar'))),
       body: AsyncView<List<SchoolEvent>>(
         load: repo.calendar,
         builder: (context, events, reload) {
@@ -32,14 +33,14 @@ class SchoolCalendarScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(Gap.page, 0, Gap.page, 40),
             children: [
               if (events.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: Gap.xl),
                   child: Surface(
                     child: EmptyState(
                       icon: Icons.event_rounded,
-                      title: 'Nothing planned yet',
+                      title: tr('Nothing planned yet'),
                       message:
-                          'Holidays, exams and school events will show here.',
+                          tr('Holidays, exams and school events will show here.'),
                     ),
                   ),
                 ),
@@ -71,12 +72,12 @@ class _EventCard extends StatelessWidget {
     final start = daysFromToday(e.startsOn);
     final length = daysFromToday(e.endsOn) - start + 1;
     final when = start < 0
-        ? 'On now'
+        ? tr('On now')
         : start == 0
-        ? 'Today'
+        ? tr('Today')
         : start == 1
-        ? 'Tomorrow'
-        : 'In $start days';
+        ? tr('Tomorrow')
+        : tr('In {0} days', [start]);
     return Surface(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -94,7 +95,7 @@ class _EventCard extends StatelessWidget {
                   [
                     shortDay(e.startsOn),
                     if (e.multiDay) 'to ${shortDay(e.endsOn)}',
-                    if (length > 1) '($length days)',
+                    if (length > 1) tr('({0} days)', [length]),
                   ].join(' '),
                   style: const TextStyle(
                     color: AppColors.muted,

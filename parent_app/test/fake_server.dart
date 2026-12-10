@@ -10,6 +10,7 @@ class FakeServer {
   bool paid = false;
   bool cardBlocked = false;
   Map<String, dynamic>? lastControls;
+  String? language;
 
   /// The conversation with Ahmed's class teacher.
   final List<Map<String, dynamic>> messages = [
@@ -152,6 +153,9 @@ class FakeServer {
             },
           ],
         });
+      case ('PUT', '/me/language'):
+        language = body['language'] as String?;
+        return json({'language': language});
       case ('PUT', '/wallets/c2/controls'):
         lastControls = body;
         return json({

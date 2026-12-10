@@ -3,6 +3,7 @@ import type { Db, Tx } from '../db/pool.js';
 import { withTx } from '../db/pool.js';
 import { notFound, badRequest } from '../lib/errors.js';
 import { audit, notifyFamily, formatMoney, formatDate } from '../lib/events.js';
+import { urDate, urMonth } from '../lib/urdu.js';
 import {
   computeFamilyBill,
   DEFAULT_POLICY,
@@ -249,6 +250,12 @@ export async function generateInvoices(
           body:
             `${createdForFamily} ${createdForFamily === 1 ? 'voucher' : 'vouchers'} ready, total ${formatMoney(familyTotal, currency)}, due ${formatDate(opts.dueDate)}.` +
             (saved > 0 ? ` Sibling discount saves you ${formatMoney(saved, currency)}.` : ''),
+          ur: {
+            title: `${urMonth(opts.period)} کے فیس واؤچر`,
+            body:
+              `${createdForFamily} واؤچر تیار ہیں، کل ${formatMoney(familyTotal, currency)}، آخری تاریخ ${urDate(opts.dueDate)}۔` +
+              (saved > 0 ? ` بہن بھائی رعایت سے آپ کی بچت ${formatMoney(saved, currency)}۔` : ''),
+          },
           data: { period: opts.period },
         });
       }
@@ -364,6 +371,10 @@ export async function applyPayment(db: Db, schoolId: string, p: IncomingPayment)
       category: 'fees',
       title: 'Payment received',
       body: `${formatMoney(p.amountMinor, invoice.currency)} received for voucher ${invoice.voucher_no}. Status: ${status}.`,
+      ur: {
+        title: 'ادائیگی موصول ہو گئی',
+        body: `واؤچر ${invoice.voucher_no} کے لیے ${formatMoney(p.amountMinor, invoice.currency)} موصول ہوئے۔ ${status === 'paid' ? 'واؤچر مکمل ادا ہو گیا۔' : 'واؤچر جزوی ادا ہوا ہے۔'}`,
+      },
       data: { invoiceId: invoice.id },
     });
     return { status: 'applied', kind: 'invoice', paymentId: pay };
@@ -463,6 +474,12 @@ async function applyBatchPayment(tx: Tx, schoolId: string, p: IncomingPayment): 
     body:
       `${formatMoney(p.amountMinor, batch.currency)} received for ${invs.rows.length} voucher(s).` +
       (remaining > 0 ? ` ${formatMoney(remaining, batch.currency)} was more than due and will be refunded or carried forward.` : ''),
+    ur: {
+      title: 'ادائیگی موصول ہو گئی',
+      body:
+        `${invs.rows.length} واؤچرز کے لیے ${formatMoney(p.amountMinor, batch.currency)} موصول ہوئے۔` +
+        (remaining > 0 ? ` ${formatMoney(remaining, batch.currency)} واجب رقم سے زیادہ تھے، یہ واپس کیے جائیں گے یا آگے شامل ہوں گے۔` : ''),
+    },
     data: { batchId: batch.id },
   });
   return { status: 'applied', kind: 'batch', paymentId, unallocatedMinor: remaining };

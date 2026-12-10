@@ -8,6 +8,7 @@ import '../app.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import '../ui/tokens.dart';
+import '../l10n/l10n.dart';
 
 /// Bottom sheet that completes a payment (pay-all or wallet top-up).
 /// Opens the gateway's checkout and waits for the server to confirm. Returns true when paid.
@@ -54,7 +55,7 @@ class _PaySheetState extends State<_PaySheet> {
       mode: LaunchMode.externalApplication,
     );
     if (!ok) {
-      setState(() => _error = 'Could not open the payment page.');
+      setState(() => _error = tr('Could not open the payment page.'));
       return;
     }
     // Check every few seconds whether the gateway has confirmed the payment.
@@ -112,7 +113,7 @@ class _PaySheetState extends State<_PaySheet> {
               child: Column(
                 children: [
                   Text(
-                    'Amount to pay',
+                    tr('Amount to pay'),
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
                   const SizedBox(height: 4),
@@ -123,12 +124,12 @@ class _PaySheetState extends State<_PaySheet> {
                   ),
                   if (p.voucherCount != null)
                     Text(
-                      '${p.voucherCount} voucher${p.voucherCount == 1 ? '' : 's'}',
+                      plural(p.voucherCount!, '{0} voucher', '{0} vouchers'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   const SizedBox(height: 10),
                   SelectableText(
-                    'Ref. ${p.reference}',
+                    tr('Ref. {0}', [p.reference]),
                     style: const TextStyle(
                       color: kMuted,
                       fontWeight: FontWeight.w600,
@@ -140,7 +141,7 @@ class _PaySheetState extends State<_PaySheet> {
               ),
             ),
             const SizedBox(height: 12),
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
@@ -151,7 +152,7 @@ class _PaySheetState extends State<_PaySheet> {
                 SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    'Secure payment · receipt sent to your alerts',
+                    tr('Secure payment · receipt sent to your alerts'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.muted,
@@ -171,11 +172,11 @@ class _PaySheetState extends State<_PaySheet> {
               FilledButton.icon(
                 onPressed: _openCheckout,
                 icon: const Icon(Icons.lock_rounded),
-                label: const Text('Pay now'),
+                label: Text(tr('Pay now')),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'JazzCash · Easypaisa · Raast · bank card',
+              Text(
+                tr('JazzCash · Easypaisa · Raast · bank card'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppColors.muted,
@@ -185,7 +186,7 @@ class _PaySheetState extends State<_PaySheet> {
               ),
               if (_waiting) ...[
                 const SizedBox(height: 14),
-                const Row(
+                Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     SizedBox(
@@ -194,7 +195,7 @@ class _PaySheetState extends State<_PaySheet> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                     SizedBox(width: 10),
-                    Text('Waiting for the payment to be confirmed…'),
+                    Text(tr('Waiting for the payment to be confirmed…')),
                   ],
                 ),
               ],
@@ -204,11 +205,11 @@ class _PaySheetState extends State<_PaySheet> {
               OutlinedButton.icon(
                 onPressed: _busy ? null : _simulate,
                 icon: const Icon(Icons.science_outlined),
-                label: const Text('Demo: mark as paid'),
+                label: Text(tr('Demo: mark as paid')),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Demo mode only. Real payments go through the payment provider.',
+              Text(
+                tr('Demo mode only. Real payments go through the payment provider.'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: kMuted, fontSize: 12),
               ),
@@ -216,7 +217,7 @@ class _PaySheetState extends State<_PaySheet> {
             const SizedBox(height: 6),
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Pay later'),
+              child: Text(tr('Pay later')),
             ),
           ],
         ),

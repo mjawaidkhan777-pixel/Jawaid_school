@@ -1,5 +1,7 @@
 // Plain data classes for API responses. Money is in minor units (paisa).
 
+import '../l10n/l10n.dart';
+
 int _int(dynamic v) => v == null ? 0 : (v is int ? v : (v as num).toInt());
 int? _intOrNull(dynamic v) => v == null ? null : _int(v);
 List<String> _strings(dynamic v) =>
@@ -277,11 +279,11 @@ class WalletTxn {
   final DateTime occurredAt;
 
   String get title {
-    if (type == 'topup') return 'Top-up';
+    if (type == 'topup') return tr('Top-up');
     if (type == 'purchase' && items.isNotEmpty) {
       return items.map((i) => '${i['qty']}× ${i['name']}').join(', ');
     }
-    return type[0].toUpperCase() + type.substring(1);
+    return tr(type[0].toUpperCase() + type.substring(1));
   }
 
   factory WalletTxn.fromJson(Map<String, dynamic> j) {
@@ -1145,6 +1147,7 @@ class HelpGuide {
   HelpGuide({
     required this.key,
     required this.topic,
+    required this.topicKey,
     required this.title,
     this.summary,
     required this.steps,
@@ -1153,6 +1156,9 @@ class HelpGuide {
   });
   final String key;
   final String topic;
+
+  /// The topic in English, whatever the language: picks the icon and colour.
+  final String topicKey;
   final String title;
   final String? summary;
   final List<String> steps;
@@ -1170,6 +1176,7 @@ class HelpGuide {
   factory HelpGuide.fromJson(Map<String, dynamic> j) => HelpGuide(
     key: j['key'] as String,
     topic: j['topic'] as String,
+    topicKey: (j['topicKey'] ?? j['topic']) as String,
     title: j['title'] as String,
     summary: j['summary'] as String?,
     steps: _strings(j['steps']),

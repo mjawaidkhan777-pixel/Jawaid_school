@@ -1,3 +1,4 @@
+import '../widgets/language_switch.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,6 +7,7 @@ import '../app.dart';
 import '../ui/kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../l10n/l10n.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -72,9 +74,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         // ---- school identity
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 40, 24, 36),
+                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 36),
                           child: Column(
                             children: [
+                              const Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: LanguageSwitch(onDark: true),
+                              ),
+                              const SizedBox(height: 8),
                               Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
@@ -85,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               const SizedBox(height: 20),
                               Text(
-                                school?.name ?? 'School Parent',
+                                school?.name ?? tr('School Parent'),
                                 textAlign: TextAlign.center,
                                 style: text.headlineSmall?.copyWith(
                                   color: Colors.white,
@@ -133,21 +140,24 @@ class _LoginScreenState extends State<LoginScreen> {
                                           CrossAxisAlignment.stretch,
                                       children: [
                                         Text(
-                                          'Parent sign in',
+                                          tr('Parent sign in'),
                                           style: text.headlineSmall,
                                         ),
                                         const SizedBox(height: 6),
                                         Text(
-                                          'Use the email and password the school gave you.',
+                                          tr('Use the email and password the school gave you.'),
                                           style: text.bodyMedium?.copyWith(
                                             color: AppColors.muted,
                                           ),
                                         ),
                                         const SizedBox(height: 24),
                                         TextFormField(
+                                          // Emails, passwords, phone numbers and amounts read left to right, even in Urdu.
+                                          textDirection: TextDirection.ltr,
+                                          textAlign: latinAlign,
                                           controller: _email,
-                                          decoration: const InputDecoration(
-                                            labelText: 'Email',
+                                          decoration: InputDecoration(
+                                            labelText: tr('Email'),
                                             prefixIcon: Icon(
                                               Icons.mail_outline_rounded,
                                             ),
@@ -161,22 +171,24 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ],
                                           validator: (v) =>
                                               (v == null || !v.contains('@'))
-                                              ? 'Enter your email'
+                                              ? tr('Enter your email')
                                               : null,
                                         ),
                                         const SizedBox(height: 14),
                                         TextFormField(
+                                          textDirection: TextDirection.ltr,
+                                          textAlign: latinAlign,
                                           controller: _password,
                                           obscureText: _hide,
                                           decoration: InputDecoration(
-                                            labelText: 'Password',
+                                            labelText: tr('Password'),
                                             prefixIcon: const Icon(
                                               Icons.lock_outline_rounded,
                                             ),
                                             suffixIcon: IconButton(
                                               tooltip: _hide
-                                                  ? 'Show password'
-                                                  : 'Hide password',
+                                                  ? tr('Show password')
+                                                  : tr('Hide password'),
                                               icon: Icon(
                                                 _hide
                                                     ? Icons.visibility_outlined
@@ -193,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                           ],
                                           validator: (v) =>
                                               (v == null || v.isEmpty)
-                                              ? 'Enter your password'
+                                              ? tr('Enter your password')
                                               : null,
                                           onFieldSubmitted: (_) => _submit(),
                                         ),
@@ -241,7 +253,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                         color: Colors.white,
                                                       ),
                                                 )
-                                              : const Text('Sign in'),
+                                              : Text(tr('Sign in')),
                                         ),
                                         const SizedBox(height: 14),
                                         if (school?.phone != null)
@@ -259,13 +271,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                               Icons.call_outlined,
                                               size: 18,
                                             ),
-                                            label: const Text(
-                                              'Forgot password? Call the school office',
+                                            label: Text(
+                                              tr('Forgot password? Call the school office'),
                                             ),
                                           )
                                         else
                                           Text(
-                                            'Forgot your password? Please contact the school office.',
+                                            tr('Forgot your password? Please contact the school office.'),
                                             textAlign: TextAlign.center,
                                             style: text.bodySmall,
                                           ),

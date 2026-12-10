@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { withTx, type Db, type Tx } from '../db/pool.js';
-import { audit, formatDate } from '../lib/events.js';
+import { audit, formatDate, type Alert } from '../lib/events.js';
+import { UR_ATTENDANCE, urDate } from '../lib/urdu.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import type { AuthUser } from '../app.js';
 
@@ -47,16 +48,16 @@ export default async function academicsRoutes(app: FastifyInstance) {
     q: Db | Tx,
     schoolId: string,
     classId: string | null,
-    n: { category: string; title: string; body: string; data?: Record<string, unknown> },
+    n: Alert,
   ) {
     await q.query(
-      `INSERT INTO notifications (school_id, user_id, category, title, body, data)
-       SELECT DISTINCT u.school_id, u.id, $3::text, $4::text, $5::text, $6::jsonb
+      `INSERT INTO notifications (school_id, user_id, category, title, body, data, title_ur, body_ur)
+       SELECT DISTINCT u.school_id, u.id, $3::text, $4::text, $5::text, $6::jsonb, $7::text, $8::text
          FROM students s
          JOIN family_guardians fg ON fg.family_id = s.family_id
          JOIN users u ON u.id = fg.user_id AND u.is_active
         WHERE s.school_id = $1 AND s.status = 'active' AND ($2::uuid IS NULL OR s.class_id = $2)`,
-      [schoolId, classId, n.category, n.title, n.body, n.data ? JSON.stringify(n.data) : null],
+      [schoolId, classId, n.category, n.title, n.body, n.data ? JSON.stringify(n.data) : null, n.ur?.title ?? null, n.ur?.body ?? null],
     );
   }
 
@@ -216,9 +217,10 @@ export default async function academicsRoutes(app: FastifyInstance) {
         // Only tell parents about a change, so saving the register twice does not alert them twice.
         if (r.status !== 'present' && r.status !== s.old) {
           const when = b.date === today ? 'today' : `on ${formatDate(b.date)}`;
+          const whenUr = b.date === today ? 'آج' : `${urDate(b.date)} کو`;
           await tx.query(
-            `INSERT INTO notifications (school_id, user_id, category, title, body, data)
-             SELECT u.school_id, u.id, 'attendance', $2, $3, $4
+            `INSERT INTO notifications (school_id, user_id, category, title, body, data, title_ur, body_ur)
+             SELECT u.school_id, u.id, 'attendance', $2, $3, $4, $5, $6
                FROM family_guardians fg JOIN users u ON u.id = fg.user_id
               WHERE fg.family_id = $1 AND u.is_active`,
             [
@@ -226,6 +228,8 @@ export default async function academicsRoutes(app: FastifyInstance) {
               `${s.first_name} was marked ${STATUS_TEXT[r.status]}`,
               `${s.first_name} was marked ${STATUS_TEXT[r.status]} ${when} in the class register.${r.note ? ` Note: ${r.note}` : ''}`,
               JSON.stringify({ studentId: r.studentId, date: b.date, status: r.status }),
+              `${s.first_name} ${whenUr} ${UR_ATTENDANCE[r.status]}`,
+              `کلاس رجسٹر میں ${s.first_name} کو ${whenUr} ${UR_ATTENDANCE[r.status]} درج کیا گیا ہے۔${r.note ? ` نوٹ: ${r.note}` : ''}`,
             ],
           );
           notified++;
@@ -325,6 +329,7 @@ export default async function academicsRoutes(app: FastifyInstance) {
         category: 'homework',
         title: `New ${b.subject} homework`,
         body: `${cls.name}: ${b.title}. Due ${formatDate(b.dueOn)}.`,
+        ur: { title: `${b.subject} کا نیا ہوم ورک`, body: `${cls.name}: ${b.title}۔ آخری تاریخ ${urDate(b.dueOn)}۔` },
         data: { homeworkId: rows[0].id, classId: id },
       });
       return rows[0];

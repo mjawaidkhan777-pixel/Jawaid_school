@@ -5,6 +5,7 @@ import 'fees_screen.dart';
 import 'home_screen.dart';
 import 'messages_screen.dart';
 import 'notifications_screen.dart';
+import '../l10n/l10n.dart';
 
 /// Bottom navigation: Home, Fees, Messages, Alerts, Account.
 class HomeShell extends StatefulWidget {
@@ -78,15 +79,15 @@ class HomeShellState extends State<HomeShell> {
             _tab = i;
           }),
           destinations: [
-            const NavigationDestination(
+            NavigationDestination(
               icon: Icon(Icons.home_outlined),
               selectedIcon: Icon(Icons.home_rounded),
-              label: 'Home',
+              label: tr('Home'),
             ),
-            const NavigationDestination(
+            NavigationDestination(
               icon: Icon(Icons.receipt_long_outlined),
               selectedIcon: Icon(Icons.receipt_long_rounded),
-              label: 'Fees',
+              label: tr('Fees'),
             ),
             NavigationDestination(
               icon: Badge(
@@ -95,7 +96,7 @@ class HomeShellState extends State<HomeShell> {
                 child: const Icon(Icons.forum_outlined),
               ),
               selectedIcon: const Icon(Icons.forum_rounded),
-              label: 'Messages',
+              label: tr('Messages'),
             ),
             NavigationDestination(
               icon: Badge(
@@ -104,12 +105,12 @@ class HomeShellState extends State<HomeShell> {
                 child: const Icon(Icons.notifications_outlined),
               ),
               selectedIcon: const Icon(Icons.notifications_rounded),
-              label: 'Alerts',
+              label: tr('Alerts'),
             ),
-            const NavigationDestination(
+            NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
-              label: 'Account',
+              label: tr('Account'),
             ),
           ],
         ),

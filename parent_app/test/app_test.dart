@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:parent_app/api/api_client.dart';
 import 'package:parent_app/api/parent_repository.dart';
 import 'package:parent_app/app.dart';
+import 'package:parent_app/l10n/l10n.dart';
 import 'package:parent_app/state/session.dart';
 
 import 'fake_server.dart';
@@ -157,7 +158,7 @@ void main() {
     await startApp(tester, signedIn: true);
     await tester.tap(find.text('Account').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Sign out'));
+    await tester.scrollUntilVisible(find.text('Sign out'), 200);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
@@ -439,5 +440,41 @@ void main() {
     await tester.tap(find.text('See all help guides'));
     await tester.pumpAndSettle();
     expect(find.text('How can we help?'), findsOneWidget);
+  });
+
+  testWidgets('language: switch to Urdu in Account, the app turns right to left', (tester) async {
+    addTearDown(() => Lang.code = 'en');
+    final server = await startApp(tester, signedIn: true);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اردو'));
+    await tester.pumpAndSettle();
+    expect(find.text('اکاؤنٹ'), findsWidgets); // tab and title, in place
+    expect(find.text('مدد اور رہنمائی'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('مدد اور رہنمائی'))), TextDirection.rtl);
+    expect(server.language, 'ur'); // the school sends alerts in Urdu from now on
+    await tester.tap(find.text('ہوم'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rs 18,500'), findsOneWidget); // amounts stay as they are
+    await tester.tap(find.text('اکاؤنٹ').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('English'));
+    await tester.pumpAndSettle();
+    expect(find.text('Help & guides'), findsOneWidget);
+    expect(Directionality.of(tester.element(find.text('Help & guides'))), TextDirection.ltr);
+  });
+
+  testWidgets('language: chosen on the sign-in screen and remembered', (tester) async {
+    addTearDown(() => Lang.code = 'en');
+    final server = await startApp(tester);
+    await tester.tap(find.text('اردو'));
+    await tester.pumpAndSettle();
+    expect(find.text('والدین سائن اِن'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'ای میل'), 'parent@demo.school');
+    await tester.enterText(find.widgetWithText(TextFormField, 'پاس ورڈ'), 'nope');
+    await tester.tap(find.widgetWithText(FilledButton, 'سائن اِن'));
+    await tester.pumpAndSettle();
+    expect(find.text('ای میل یا پاس ورڈ غلط ہے'), findsOneWidget); // server message, translated
+    expect(server.language, isNull); // not signed in yet
   });
 }

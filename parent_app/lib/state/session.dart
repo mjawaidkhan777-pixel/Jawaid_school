@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
+import '../l10n/l10n.dart';
 
 /// Where the login token is kept. Production uses the phone's secure storage
 /// (Android Keystore / iOS Keychain); tests use [MemoryTokenStore].
@@ -52,6 +53,29 @@ class Session extends ChangeNotifier {
 
   static const _tokenKey = 'token';
   static const _userKey = 'user';
+  static const _langKey = 'lang';
+
+  /// The app's language: 'en' or 'ur'.
+  String get language => Lang.code;
+
+  /// Switches the whole app to [code] straight away, remembers it on this phone,
+  /// and tells the school server so alerts arrive in the same language.
+  Future<void> setLanguage(String code) async {
+    if (!Lang.supported.contains(code) || code == Lang.code) return;
+    Lang.code = code;
+    notifyListeners();
+    await store.write(_langKey, code);
+    await _sendLanguage();
+  }
+
+  Future<void> _sendLanguage() async {
+    if (!signedIn) return;
+    try {
+      await api.put('/me/language', {'language': Lang.code});
+    } catch (_) {
+      // Offline: the server is told next time the parent signs in.
+    }
+  }
 
   bool get signedIn => user != null && api.token != null;
 
@@ -73,6 +97,10 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> restore() async {
+    try {
+      final lang = await store.read(_langKey);
+      if (lang != null && Lang.supported.contains(lang)) Lang.code = lang;
+    } catch (_) {}
     await loadSchool();
     try {
       final token = await store.read(_tokenKey);
@@ -98,7 +126,7 @@ class Session extends ChangeNotifier {
       throw ApiException(
         0,
         'school',
-        'This app is not set up for a school yet. Please contact the school office.',
+        tr('This app is not set up for a school yet. Please contact the school office.'),
       );
     }
     final res = await api.post('/auth/login', {
@@ -111,7 +139,7 @@ class Session extends ChangeNotifier {
       throw ApiException(
         403,
         'role',
-        'This app is for parents. Staff should use the school admin portal.',
+        tr('This app is for parents. Staff should use the school admin portal.'),
       );
     }
     api.token = res['token'] as String;
@@ -119,6 +147,7 @@ class Session extends ChangeNotifier {
     await store.write(_tokenKey, api.token!);
     await store.write(_userKey, jsonEncode(u.toJson()));
     notifyListeners();
+    await _sendLanguage();
   }
 
   Future<void> signOut() async {

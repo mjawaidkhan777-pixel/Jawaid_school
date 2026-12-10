@@ -7,6 +7,7 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'academics_ui.dart';
+import '../l10n/l10n.dart';
 
 /// Class attendance as a month calendar, with the year's percentage on top.
 class AttendanceScreen extends StatefulWidget {
@@ -66,23 +67,23 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final now = DateTime.now();
     final atThisMonth = _month.year == now.year && _month.month == now.month;
     return Scaffold(
-      appBar: AppBar(title: const Text('Attendance')),
+      appBar: AppBar(title: Text(tr('Attendance'))),
       body: _error != null
           ? Center(
               child: EmptyState(
                 icon: Icons.wifi_off_rounded,
-                title: 'Could not load',
+                title: tr('Could not load'),
                 message: errorText(_error!),
               ),
             )
           : kids == null
           ? const SkeletonList()
           : kids.isEmpty
-          ? const Center(
+          ? Center(
               child: EmptyState(
                 icon: Icons.family_restroom_rounded,
-                title: 'No children linked yet',
-                message: 'Please ask the school office to link your children to this account.',
+                title: tr('No children linked yet'),
+                message: tr('Please ask the school office to link your children to this account.'),
               ),
             )
           : ListView(
@@ -106,11 +107,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         child: Surface(
                           child: EmptyState(
                             icon: Icons.wifi_off_rounded,
-                            title: 'Could not load',
+                            title: tr('Could not load'),
                             message: errorText(snap.error!),
                             action: FilledButton.tonal(
                               onPressed: () => setState(_load),
-                              child: const Text('Try again'),
+                              child: Text(tr('Try again')),
                             ),
                           ),
                         ),
@@ -140,7 +141,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 Row(
                                   children: [
                                     IconButton(
-                                      tooltip: 'Previous month',
+                                      tooltip: tr('Previous month'),
                                       onPressed: () => _shiftMonth(-1),
                                       icon: const Icon(
                                         Icons.chevron_left_rounded,
@@ -156,7 +157,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                       ),
                                     ),
                                     IconButton(
-                                      tooltip: 'Next month',
+                                      tooltip: tr('Next month'),
                                       onPressed: atThisMonth
                                           ? null
                                           : () => _shiftMonth(1),
@@ -175,8 +176,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           ),
                           SectionHeader(
                             missed.isEmpty
-                                ? 'Every day present'
-                                : 'Days to note',
+                                ? tr('Every day present')
+                                : tr('Days to note'),
                           ),
                           if (missed.isEmpty)
                             Surface(
@@ -190,8 +191,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                   Expanded(
                                     child: Text(
                                       d.days.isEmpty
-                                          ? 'No register marked for ${monthYear(_month)} yet.'
-                                          : 'No absences or late arrivals in ${monthYear(_month)}.',
+                                          ? tr('No register marked for {0} yet.', [monthYear(_month)])
+                                          : tr('No absences or late arrivals in {0}.', [monthYear(_month)]),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.ink2,
@@ -272,24 +273,24 @@ class _YearCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'This school year',
+                      tr('This school year'),
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       s.days == 0
-                          ? 'Nothing marked yet'
-                          : 'In class $attended of ${s.days} days',
+                          ? tr('Nothing marked yet')
+                          : tr('In class {0} of {1} days', [attended, s.days]),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 6),
                     if (s.percent != null)
                       Pill(
                         s.percent! >= 90
-                            ? 'Excellent'
+                            ? tr('Excellent')
                             : s.percent! >= 75
-                            ? 'Good'
-                            : 'Needs attention',
+                            ? tr('Good')
+                            : tr('Needs attention'),
                         tone: s.percent! >= 90
                             ? Tone.success
                             : s.percent! >= 75
@@ -309,10 +310,10 @@ class _YearCard extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              stat('Present', s.present, 'present'),
-              stat('Late', s.late, 'late'),
-              stat('Absent', s.absent, 'absent'),
-              stat('Leave', s.leave, 'leave'),
+              stat(tr('Present'), s.present, 'present'),
+              stat(tr('Late'), s.late, 'late'),
+              stat(tr('Absent'), s.absent, 'absent'),
+              stat(tr('Leave'), s.leave, 'leave'),
             ],
           ),
         ],
@@ -334,14 +335,15 @@ class _MonthGrid extends StatelessWidget {
     final today = isoDay(DateTime.now());
     final brand = Theme.of(context).colorScheme.primary;
     final cells = <Widget>[
-      for (final w in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+      for (final w in Lang.isUrdu ? const ['پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ', 'اتوار'] : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
         Center(
           child: Text(
             w,
-            style: const TextStyle(
+            maxLines: 1,
+            style: TextStyle(
               fontWeight: FontWeight.w700,
               color: AppColors.faint,
-              fontSize: 12.5,
+              fontSize: Lang.isUrdu ? 10.5 : 12.5,
             ),
           ),
         ),
@@ -448,7 +450,7 @@ class _Legend extends StatelessWidget {
             attendanceStyle(s).bg,
             attendanceStyle(s).fg,
           ),
-        item('Holiday', const Color(0xFFEFF2F6), AppColors.faint),
+        item(tr('Holiday'), const Color(0xFFEFF2F6), AppColors.faint),
       ],
     );
   }

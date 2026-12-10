@@ -7,6 +7,7 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'academics_ui.dart';
+import '../l10n/l10n.dart';
 
 /// What each subject covers this year and how far the class has got.
 class SyllabusScreen extends StatefulWidget {
@@ -59,23 +60,23 @@ class _SyllabusScreenState extends State<SyllabusScreen> {
         ? Theme.of(context).colorScheme.primary
         : AppColors.kid(index);
     return Scaffold(
-      appBar: AppBar(title: const Text('Syllabus')),
+      appBar: AppBar(title: Text(tr('Syllabus'))),
       body: _error != null
           ? Center(
               child: EmptyState(
                 icon: Icons.wifi_off_rounded,
-                title: 'Could not load',
+                title: tr('Could not load'),
                 message: errorText(_error!),
               ),
             )
           : kids == null
           ? const SkeletonList()
           : child == null
-          ? const Center(
+          ? Center(
               child: EmptyState(
                 icon: Icons.family_restroom_rounded,
-                title: 'No children linked yet',
-                message: 'Please ask the school office to link your children to this account.',
+                title: tr('No children linked yet'),
+                message: tr('Please ask the school office to link your children to this account.'),
               ),
             )
           : ListView(
@@ -99,11 +100,11 @@ class _SyllabusScreenState extends State<SyllabusScreen> {
                         child: Surface(
                           child: EmptyState(
                             icon: Icons.wifi_off_rounded,
-                            title: 'Could not load',
+                            title: tr('Could not load'),
                             message: errorText(snap.error!),
                             action: FilledButton.tonal(
                               onPressed: () => setState(_load),
-                              child: const Text('Try again'),
+                              child: Text(tr('Try again')),
                             ),
                           ),
                         ),
@@ -119,9 +120,9 @@ class _SyllabusScreenState extends State<SyllabusScreen> {
                         child: Surface(
                           child: EmptyState(
                             icon: Icons.auto_stories_rounded,
-                            title: 'No syllabus yet',
+                            title: tr('No syllabus yet'),
                             message:
-                                '${child.firstName}\'s teachers have not added the syllabus yet.',
+                                tr('{0}\'s teachers have not added the syllabus yet.', [child.firstName]),
                           ),
                         ),
                       );
@@ -147,21 +148,21 @@ class _SyllabusScreenState extends State<SyllabusScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Covered so far',
+                                        tr('Covered so far'),
                                         style: Theme.of(context)
                                             .textTheme
                                             .labelMedium,
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '${s.done} of ${s.total} topics',
+                                        tr('{0} of {1} topics', [s.done, s.total]),
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleMedium,
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'in ${s.subjects.length} subject${s.subjects.length == 1 ? '' : 's'}. Tap a subject to see its topics.',
+                                        tr('in {0} subject{1}. Tap a subject to see its topics.', [s.subjects.length, s.subjects.length == 1 ? '' : 's']),
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall,
@@ -172,7 +173,7 @@ class _SyllabusScreenState extends State<SyllabusScreen> {
                               ],
                             ),
                           ),
-                          const SectionHeader('Subjects'),
+                          SectionHeader(tr('Subjects')),
                           for (final sub in s.subjects) ...[
                             _SubjectCard(
                               s: sub,
@@ -216,13 +217,13 @@ class _SubjectCard extends StatelessWidget {
           Semantics(
             button: true,
             expanded: open,
-            label: '${s.subject}, ${s.done} of ${s.total} topics covered',
+            label: tr('{0}, {1} of {2} topics covered', [s.subject, s.done, s.total]),
             excludeSemantics: true,
             child: InkWell(
               onTap: onToggle,
               borderRadius: BorderRadius.circular(Radii.card),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 12, 16),
                 child: Row(
                   children: [
                     IconBadge(st.icon, color: st.color, size: 44),
@@ -262,8 +263,8 @@ class _SubjectCard extends StatelessWidget {
                           const SizedBox(height: 4),
                           Text(
                             s.next == null
-                                ? 'All ${s.total} topics covered'
-                                : '${s.done} of ${s.total} topics · Next: ${s.next}',
+                                ? tr('All {0} topics covered', [s.total])
+                                : tr('{0} of {1} topics · Next: {2}', [s.done, s.total, s.next]),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.bodySmall,
@@ -318,7 +319,7 @@ class _TopicRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 10, 16, 2),
+    padding: const EdgeInsetsDirectional.fromSTEB(20, 10, 16, 2),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -350,9 +351,9 @@ class _TopicRow extends StatelessWidget {
                 [
                   if (t.term != null) t.term!,
                   if (t.done)
-                    'Covered ${shortDay(t.doneOn!)}'
+                    tr('Covered {0}', [shortDay(t.doneOn!)])
                   else if (isNext)
-                    'Up next',
+                    tr('Up next'),
                 ].join(' · '),
                 style: Theme.of(context).textTheme.bodySmall,
               ),

@@ -1,11 +1,21 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
 import 'tokens.dart';
 
 const fontFamily = 'Jakarta';
 
+/// Noto Naskh Arabic, for Urdu text.
+const urduFontFamily = 'Naskh';
+
 ThemeData buildTheme(Color brand) {
+  // English words, names and numbers always use Jakarta; Urdu letters, which Jakarta does not
+  // have, come from the Naskh font. In Urdu there is no letter spacing (it breaks the joined
+  // letters) and lines take the font's own, taller height.
+  final urdu = Lang.isUrdu;
+  const family = fontFamily;
+  const fallback = [urduFontFamily];
   final scheme = ColorScheme.fromSeed(
     seedColor: brand,
     primary: brand,
@@ -19,12 +29,13 @@ ThemeData buildTheme(Color brand) {
     double? height,
     double spacing = 0,
   }) => TextStyle(
-    fontFamily: fontFamily,
+    fontFamily: family,
+    fontFamilyFallback: fallback,
     fontSize: size,
     fontWeight: w,
     color: color,
-    height: height,
-    letterSpacing: spacing,
+    height: urdu ? null : height,
+    letterSpacing: urdu ? 0 : spacing,
   );
   final text = TextTheme(
     displaySmall: t(34, FontWeight.w800, spacing: -0.8, height: 1.1),
@@ -45,7 +56,8 @@ ThemeData buildTheme(Color brand) {
   );
   return ThemeData(
     useMaterial3: true,
-    fontFamily: fontFamily,
+    fontFamily: family,
+    fontFamilyFallback: fallback,
     colorScheme: scheme,
     textTheme: text,
     scaffoldBackgroundColor: AppColors.bg,

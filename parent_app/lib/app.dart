@@ -7,6 +7,7 @@ import 'screens/login_screen.dart';
 import 'state/session.dart';
 import 'ui/theme.dart';
 import 'ui/tokens.dart';
+import 'l10n/l10n.dart';
 
 /// Makes the session and repository available to every screen.
 class AppScope extends InheritedNotifier<Session> {
@@ -42,10 +43,35 @@ class ParentApp extends StatefulWidget {
 }
 
 class _ParentAppState extends State<ParentApp> {
+  late String _language = widget.session.language;
+
   @override
   void initState() {
     super.initState();
+    widget.session.addListener(_onSession);
     widget.session.restore();
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_onSession);
+    super.dispose();
+  }
+
+  /// When the language changes, every screen is rebuilt in place (open pages
+  /// and the current tab stay where they are) so all text switches at once.
+  void _onSession() {
+    if (_language == widget.session.language) return;
+    _language = widget.session.language;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      void rebuild(Element e) {
+        e.markNeedsBuild();
+        e.visitChildren(rebuild);
+      }
+
+      (context as Element).visitChildren(rebuild);
+    });
   }
 
   @override
@@ -57,12 +83,25 @@ class _ParentAppState extends State<ParentApp> {
         session: widget.session,
         repo: widget.repo,
         child: MaterialApp(
-          title: widget.session.school?.shortName ?? 'School Parent',
+          title: widget.session.school?.shortName ?? tr('School Parent'),
           debugShowCheckedModeBanner: false,
+          // English or Urdu. Urdu also turns the whole layout right to left.
+          locale: Locale(widget.session.language),
+          supportedLocales: const [Locale('en'), Locale('ur')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: buildTheme(
             parseHex(widget.session.school?.brandColor) ??
                 AppColors.defaultBrand,
           ),
+          // Naskh letters are small for their size, so Urdu text is drawn a little larger.
+          builder: (context, child) {
+            if (!Lang.isUrdu) return child!;
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(100) / 100 * 1.1)),
+              child: child!,
+            );
+          },
           home: const _AuthGate(),
         ),
       ),

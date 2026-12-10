@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import 'flows.dart';
 import 'home_shell.dart';
 import 'help_screen.dart';
+import '../l10n/l10n.dart';
 
 String _initials(String name) => name
     .split(' ')
@@ -27,7 +28,7 @@ class MessagesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('Messages'), actions: const [HelpButton('message-teacher')]),
+      appBar: AppBar(title: Text(tr('Messages')), actions: const [HelpButton('message-teacher')]),
       body: AsyncView<(List<Conversation>, List<Child>)>(
         load: () async {
           final r = await Future.wait([repo.conversations(), repo.children()]);
@@ -64,12 +65,12 @@ class MessagesScreen extends StatelessWidget {
                       Surface(
                         child: EmptyState(
                           icon: Icons.forum_rounded,
-                          title: 'Talk to your children\'s teachers',
-                          message: 'Ask about homework, tell the class teacher your child will be away, or ask for a meeting.',
+                          title: tr('Talk to your children\'s teachers'),
+                          message: tr('Ask about homework, tell the class teacher your child will be away, or ask for a meeting.'),
                           action: FilledButton.icon(
                             onPressed: newMessage,
                             icon: const Icon(Icons.edit_rounded),
-                            label: const Text('Write to a teacher'),
+                            label: Text(tr('Write to a teacher')),
                           ),
                         ),
                       )
@@ -94,15 +95,14 @@ class MessagesScreen extends StatelessWidget {
                   ],
               ),
               if (list.isNotEmpty)
-                Positioned(
-                  right: Gap.page,
+                PositionedDirectional(
+                  end: Gap.page,
                   bottom: Gap.page,
                   child: FloatingActionButton.extended(
                     onPressed: newMessage,
                     icon: const Icon(Icons.edit_rounded),
-                    label: const Text('New message'),
-                  ),
-                ),
+                    label: Text(tr('New message')),
+                  ),),
             ],
           );
         },
@@ -115,7 +115,7 @@ class _PrivacyNote extends StatelessWidget {
   const _PrivacyNote();
 
   @override
-  Widget build(BuildContext context) => const Padding(
+  Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.symmetric(horizontal: 8),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,7 +124,7 @@ class _PrivacyNote extends StatelessWidget {
         SizedBox(width: 8),
         Expanded(
           child: Text(
-            'Teachers usually reply during school hours. Messages are kept by the school, and the school office can read them.',
+            tr('Teachers usually reply during school hours. Messages are kept by the school, and the school office can read them.'),
             style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.4),
           ),
         ),
@@ -145,7 +145,7 @@ class _ConversationTile extends StatelessWidget {
     final first = c.studentName.split(' ').first;
     return Semantics(
       button: true,
-      label: '${c.teacherName}, about $first${unread ? ', ${c.unread} new' : ''}',
+      label: tr('{0}, about {1}{2}', [c.teacherName, first, unread ? ', ${c.unread} new' : '']),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -158,11 +158,10 @@ class _ConversationTile extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   KidAvatar(initials: _initials(c.teacherName), color: const Color(0xFF475569), size: 48),
-                  Positioned(
-                    right: -7,
+                  PositionedDirectional(
+                    end: -7,
                     bottom: -7,
-                    child: KidAvatar(initials: first[0], color: color, size: 22, ring: true),
-                  ),
+                    child: KidAvatar(initials: first[0], color: color, size: 22, ring: true),),
                 ],
               ),
               const SizedBox(width: 14),
@@ -197,8 +196,8 @@ class _ConversationTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       [
-                        'About $first',
-                        if (c.isClassTeacher) 'class teacher' else if (c.className != null) c.className!,
+                        tr('About {0}', [first]),
+                        if (c.isClassTeacher) tr('class teacher') else if (c.className != null) c.className!,
                       ].join(' · '),
                       style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w700),
                     ),
@@ -208,7 +207,7 @@ class _ConversationTile extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '${c.lastMine ? 'You: ' : ''}${c.lastBody}',
+                            '${c.lastMine ? tr('You: ') : ''}${c.lastBody}',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -244,7 +243,7 @@ String shortWhen(DateTime t, {DateTime? now}) {
   final n = now ?? DateTime.now();
   final diff = DateTime(n.year, n.month, n.day).difference(DateTime(t.year, t.month, t.day)).inDays;
   if (diff == 0) return timeLabel(t);
-  if (diff == 1) return 'Yesterday';
+  if (diff == 1) return tr('Yesterday');
   return '${t.day} ${monthShort(t.month)}';
 }
 
@@ -256,7 +255,7 @@ class NewMessageScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('Write to a teacher')),
+      appBar: AppBar(title: Text(tr('Write to a teacher'))),
       body: AsyncView<(List<ChildTeachers>, List<Child>)>(
         load: () async {
           final r = await Future.wait([repo.teacherContacts(), repo.children()]);
@@ -290,7 +289,7 @@ class NewMessageScreen extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '${g.studentName.split(' ').first}\'s teachers${g.className == null ? '' : ' · ${g.className}'}',
+                          tr('{0}\'s teachers{1}', [g.studentName.split(' ').first, g.className == null ? '' : ' · ${g.className}']),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
@@ -300,10 +299,10 @@ class NewMessageScreen extends StatelessWidget {
                 Surface(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: g.teachers.isEmpty
-                      ? const Padding(
+                      ? Padding(
                           padding: EdgeInsets.all(16),
                           child: Text(
-                            'No teacher has been assigned to this class yet. Please contact the school office.',
+                            tr('No teacher has been assigned to this class yet. Please contact the school office.'),
                             style: TextStyle(color: AppColors.muted),
                           ),
                         )
@@ -312,10 +311,10 @@ class NewMessageScreen extends StatelessWidget {
                             for (final (i, t) in g.teachers.indexed) ...[
                               if (i > 0) const Divider(indent: 72, endIndent: 16),
                               ListTile(
-                                contentPadding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+                                contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 6, 12, 6),
                                 leading: KidAvatar(initials: _initials(t.name), color: const Color(0xFF475569), size: 42),
                                 title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: t.isClassTeacher ? const Text('Class teacher') : null,
+                                subtitle: t.isClassTeacher ? Text(tr('Class teacher')) : null,
                                 trailing: const Icon(Icons.chevron_right_rounded),
                                 onTap: () => pick(g, t),
                               ),
@@ -349,10 +348,10 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _sending = false;
   Timer? _poll;
 
-  static const _starters = [
-    'My child will be absent tomorrow.',
-    'Could you explain today\'s homework?',
-    'Could we meet to talk about my child\'s progress?',
+  static List<String> get _starters => [
+    tr('My child will be absent tomorrow.'),
+    tr('Could you explain today\'s homework?'),
+    tr('Could we meet to talk about my child\'s progress?'),
   ];
 
   @override
@@ -422,15 +421,15 @@ class _ChatScreenState extends State<ChatScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: t == null
-            ? const Text('Message')
+            ? Text(tr('Message'))
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(t.teacherName, overflow: TextOverflow.ellipsis),
                   Text(
                     [
-                      'About ${t.studentFirstName}',
-                      if (t.isClassTeacher) 'class teacher',
+                      tr('About {0}', [t.studentFirstName]),
+                      if (t.isClassTeacher) tr('class teacher'),
                       if (t.className != null) t.className!,
                     ].join(' · '),
                     style: const TextStyle(fontSize: 12.5, color: AppColors.muted, fontWeight: FontWeight.w600),
@@ -444,9 +443,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 : Center(
                     child: EmptyState(
                       icon: Icons.wifi_off_rounded,
-                      title: 'Could not load',
+                      title: tr('Could not load'),
                       message: errorText(_error!),
-                      action: FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
+                      action: FilledButton.tonal(onPressed: _load, child: Text(tr('Try again'))),
                     ),
                   ))
           : Column(
@@ -466,14 +465,14 @@ class _ChatScreenState extends State<ChatScreen> {
           const SizedBox(height: Gap.xl),
           EmptyState(
             icon: Icons.waving_hand_rounded,
-            title: 'Write to ${t.teacherName}',
-            message: 'Start with one of these, or write your own message below.',
+            title: tr('Write to {0}', [t.teacherName]),
+            message: tr('Start with one of these, or write your own message below.'),
           ),
           for (final s in _starters)
             Padding(
               padding: const EdgeInsets.only(bottom: Gap.sm),
               child: OutlinedButton(
-                style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.all(14)),
+                style: OutlinedButton.styleFrom(alignment: AlignmentDirectional.centerStart, padding: const EdgeInsets.all(14)),
                 onPressed: () => _text.text = s,
                 child: Text(s),
               ),
@@ -496,11 +495,11 @@ class _ChatScreenState extends State<ChatScreen> {
       if (i == lastMine && lastMine == t.messages.length - 1) {
         items.add(
           Padding(
-            padding: const EdgeInsets.only(right: 6, top: 2),
+            padding: const EdgeInsetsDirectional.only(end: 6, top: 2),
             child: Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: Text(
-                seen ? 'Seen' : 'Sent',
+                seen ? tr('Seen') : tr('Sent'),
                 style: const TextStyle(fontSize: 12, color: AppColors.muted, fontWeight: FontWeight.w600),
               ),
             ),
@@ -530,7 +529,7 @@ class _ChatScreenState extends State<ChatScreen> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -542,7 +541,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   maxLength: 2000,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: InputDecoration(
-                    hintText: 'Message ${t.teacherName}',
+                    hintText: tr('Message {0}', [t.teacherName]),
                     counterText: '',
                     isDense: true,
                   ),
@@ -550,7 +549,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               const SizedBox(width: 6),
               IconButton.filled(
-                tooltip: 'Send',
+                tooltip: tr('Send'),
                 onPressed: ready ? _send : null,
                 icon: _sending
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
@@ -573,7 +572,7 @@ class _ChatScreenState extends State<ChatScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: AppColors.warningSoft, borderRadius: BorderRadius.circular(Radii.tile)),
       child: Text(
-        '${reason ?? 'Replies are closed.'} You can still read the messages. For anything new, please contact the school office.',
+        tr('{0} You can still read the messages. For anything new, please contact the school office.', [reason ?? tr('Replies are closed.')]),
         style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600),
       ),
     ),
@@ -588,7 +587,7 @@ class _DayChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = DateTime.now();
     final diff = DateTime(n.year, n.month, n.day).difference(d).inDays;
-    final label = diff == 0 ? 'Today' : diff == 1 ? 'Yesterday' : dateLabel(d.toIso8601String());
+    final label = diff == 0 ? tr('Today') : diff == 1 ? tr('Yesterday') : dateLabel(d.toIso8601String());
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Center(
@@ -616,17 +615,17 @@ class _Bubble extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: tail ? 10 : 3),
       child: Align(
-        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.8),
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: mine ? brand : Colors.white,
-              borderRadius: BorderRadius.only(
-                topLeft: r,
-                topRight: r,
-                bottomLeft: mine || !tail ? r : small,
-                bottomRight: mine && tail ? small : r,
+              borderRadius: BorderRadiusDirectional.only(
+                topStart: r,
+                topEnd: r,
+                bottomStart: mine || !tail ? r : small,
+                bottomEnd: mine && tail ? small : r,
               ),
               boxShadow: mine ? null : softShadow,
             ),

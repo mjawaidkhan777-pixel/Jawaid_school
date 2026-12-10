@@ -17,6 +17,7 @@ import 'homework_screen.dart';
 import 'notice_board_screen.dart';
 import 'results_screen.dart';
 import 'syllabus_screen.dart';
+import '../l10n/l10n.dart';
 
 class _HomeData {
   _HomeData(
@@ -121,7 +122,7 @@ class HomeScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SectionHeader(
-                        'Today',
+                        tr('Today'),
                         padding: const EdgeInsets.fromLTRB(
                           4,
                           Gap.xl,
@@ -130,11 +131,11 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       if (d.children.isEmpty)
-                        const Surface(
+                        Surface(
                           child: EmptyState(
                             icon: Icons.family_restroom_rounded,
-                            title: 'No children linked yet',
-                            message: 'Please ask the school office to link your children to this account.',
+                            title: tr('No children linked yet'),
+                            message: tr('Please ask the school office to link your children to this account.'),
                           ),
                         )
                       else
@@ -155,7 +156,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                       if (d.children.isNotEmpty) ...[
-                        const SectionHeader('Quick actions'),
+                        SectionHeader(tr('Quick actions')),
                         Surface(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -169,7 +170,7 @@ class HomeScreen extends StatelessWidget {
                                   Expanded(
                                     child: QuickAction(
                                       icon: Icons.workspace_premium_rounded,
-                                      label: 'Results',
+                                      label: tr('Results'),
                                       color: const Color(0xFFE11D48),
                                       onTap: () => open(const ResultsScreen()),
                                     ),
@@ -177,7 +178,7 @@ class HomeScreen extends StatelessWidget {
                                   Expanded(
                                     child: QuickAction(
                                       icon: Icons.menu_book_rounded,
-                                      label: 'Homework',
+                                      label: tr('Homework'),
                                       color: const Color(0xFF8B5CF6),
                                       onTap: () => open(const HomeworkScreen()),
                                     ),
@@ -185,7 +186,7 @@ class HomeScreen extends StatelessWidget {
                                   Expanded(
                                     child: QuickAction(
                                       icon: Icons.event_available_rounded,
-                                      label: 'Attendance',
+                                      label: tr('Attendance'),
                                       color: const Color(0xFF6366F1),
                                       onTap: () =>
                                           open(const AttendanceScreen()),
@@ -200,7 +201,7 @@ class HomeScreen extends StatelessWidget {
                                   Expanded(
                                     child: QuickAction(
                                       icon: Icons.auto_stories_rounded,
-                                      label: 'Syllabus',
+                                      label: tr('Syllabus'),
                                       color: const Color(0xFF10B981),
                                       onTap: () => open(const SyllabusScreen()),
                                     ),
@@ -208,7 +209,7 @@ class HomeScreen extends StatelessWidget {
                                   Expanded(
                                     child: QuickAction(
                                       icon: Icons.calendar_month_rounded,
-                                      label: 'Calendar',
+                                      label: tr('Calendar'),
                                       color: const Color(0xFF0EA5E9),
                                       onTap: () =>
                                           open(const SchoolCalendarScreen()),
@@ -217,7 +218,7 @@ class HomeScreen extends StatelessWidget {
                                   Expanded(
                                     child: QuickAction(
                                       icon: Icons.campaign_rounded,
-                                      label: 'Notices',
+                                      label: tr('Notices'),
                                       color: const Color(0xFFF59E0B),
                                       onTap: () =>
                                           open(const NoticeBoardScreen()),
@@ -229,8 +230,8 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         SectionHeader(
-                          'Homework due',
-                          action: 'See all',
+                          tr('Homework due'),
+                          action: tr('See all'),
                           onAction: () => open(const HomeworkScreen()),
                         ),
                         if (d.dueHomework.isEmpty)
@@ -244,7 +245,7 @@ class HomeScreen extends StatelessWidget {
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Text(
-                                    'No homework due. New homework will appear here.',
+                                    tr('No homework due. New homework will appear here.'),
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyMedium
@@ -274,7 +275,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                       ],
                       if (d.pinned != null) ...[
-                        const SectionHeader('Notice board'),
+                        SectionHeader(tr('Notice board')),
                         NoticeCard(
                           n: d.pinned!,
                           maxLines: 3,
@@ -283,8 +284,8 @@ class HomeScreen extends StatelessWidget {
                       ],
                       if (d.events.isNotEmpty) ...[
                         SectionHeader(
-                          'Coming up',
-                          action: 'Calendar',
+                          tr('Coming up'),
+                          action: tr('Calendar'),
                           onAction: () => open(const SchoolCalendarScreen()),
                         ),
                         Surface(
@@ -331,8 +332,8 @@ class _Header extends StatelessWidget {
   String _greeting() {
     final h = DateTime.now().hour;
     return h < 12
-        ? 'Good morning'
-        : (h < 17 ? 'Good afternoon' : 'Good evening');
+        ? tr('Good morning')
+        : (h < 17 ? tr('Good afternoon') : tr('Good evening'));
   }
 
   @override
@@ -363,16 +364,14 @@ class _Header extends StatelessWidget {
             ),
             child: Stack(
               children: [
-                Positioned(
-                  right: -60,
+                PositionedDirectional(
+                  end: -60,
                   top: -40,
-                  child: _Circle(220, Colors.white.withValues(alpha: 0.07)),
-                ),
-                Positioned(
-                  left: -40,
+                  child: _Circle(220, Colors.white.withValues(alpha: 0.07)),),
+                PositionedDirectional(
+                  start: -40,
                   bottom: -70,
-                  child: _Circle(160, Colors.white.withValues(alpha: 0.05)),
-                ),
+                  child: _Circle(160, Colors.white.withValues(alpha: 0.05)),),
               ],
             ),
           ),
@@ -447,7 +446,7 @@ class _BellButton extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     container: true,
     button: true,
-    label: unread == 0 ? 'Alerts' : 'Alerts, $unread new',
+    label: unread == 0 ? tr('Alerts') : tr('Alerts, {0} new', [unread]),
     excludeSemantics: true,
     child: InkWell(
       customBorder: const CircleBorder(),
@@ -500,10 +499,10 @@ class _FeesCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('All fees paid', style: text.titleMedium),
+                  Text(tr('All fees paid'), style: text.titleMedium),
                   const SizedBox(height: 2),
                   Text(
-                    'Thank you! New vouchers arrive at the start of each month.',
+                    tr('Thank you! New vouchers arrive at the start of each month.'),
                     style: text.bodySmall,
                   ),
                 ],
@@ -522,10 +521,10 @@ class _FeesCard extends StatelessWidget {
         .inDays;
     final (dueLabel, dueTone) = switch (daysLeft) {
       null => ('', Tone.neutral),
-      < 0 => ('Overdue', Tone.danger),
-      0 => ('Due today', Tone.danger),
-      <= 5 => ('Due in $daysLeft day${daysLeft == 1 ? '' : 's'}', Tone.warning),
-      _ => ('Due ${dateLabel(fees.nextDueDate!)}', Tone.neutral),
+      < 0 => (tr('Overdue'), Tone.danger),
+      0 => (tr('Due today'), Tone.danger),
+      <= 5 => (tr('Due in {0} day{1}', [daysLeft, daysLeft == 1 ? '' : 's']), Tone.warning),
+      _ => (tr('Due {0}', [dateLabel(fees.nextDueDate!)]), Tone.neutral),
     };
     final saved = fees.open.fold<int>(0, (t, i) => t + i.siblingDiscountMinor);
     final kids = fees.open
@@ -539,12 +538,12 @@ class _FeesCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Fees due', style: text.labelMedium),
+              Text(tr('Fees due'), style: text.labelMedium),
               const SizedBox(width: 8),
               if (dueLabel.isNotEmpty)
                 Expanded(
                   child: Align(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     child: Pill(
                       dueLabel,
                       tone: dueTone,
@@ -557,7 +556,7 @@ class _FeesCard extends StatelessWidget {
           const SizedBox(height: 6),
           FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(
               money(fees.outstandingMinor),
               style: text.displaySmall?.copyWith(fontFeatures: tabular),
@@ -565,7 +564,7 @@ class _FeesCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            '${fees.open.length} voucher${fees.open.length == 1 ? '' : 's'} · $kids',
+            tr('{0} voucher{1} · {2}', [fees.open.length, fees.open.length == 1 ? '' : 's', kids]),
             style: text.bodySmall,
           ),
           if (saved > 0) ...[
@@ -588,7 +587,7 @@ class _FeesCard extends StatelessWidget {
                     child: Text.rich(
                       TextSpan(
                         children: [
-                          const TextSpan(text: 'Sibling discount saves you '),
+                          TextSpan(text: tr('Sibling discount saves you ')),
                           TextSpan(
                             text: money(saved),
                             style: const TextStyle(fontWeight: FontWeight.w800),
@@ -613,7 +612,7 @@ class _FeesCard extends StatelessWidget {
                 flex: 3,
                 child: FilledButton(
                   onPressed: onPay,
-                  child: Text('Pay ${money(fees.outstandingMinor)}'),
+                  child: Text(tr('Pay {0}', [money(fees.outstandingMinor)])),
                 ),
               ),
               const SizedBox(width: 10),
@@ -621,7 +620,7 @@ class _FeesCard extends StatelessWidget {
                 flex: 2,
                 child: OutlinedButton(
                   onPressed: () => shell?.goTo(1),
-                  child: const Text('Details'),
+                  child: Text(tr('Details')),
                 ),
               ),
             ],
@@ -649,7 +648,7 @@ class _ChildRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 12, 12),
         child: Row(
           children: [
             KidAvatar(
@@ -671,7 +670,7 @@ class _ChildRow extends StatelessWidget {
                   Text.rich(
                     TextSpan(
                       children: [
-                        TextSpan(text: '${child.className ?? ''} · Canteen '),
+                        TextSpan(text: tr('{0} · Canteen ', [child.className ?? ''])),
                         TextSpan(
                           text: money(child.walletBalanceMinor),
                           style: TextStyle(

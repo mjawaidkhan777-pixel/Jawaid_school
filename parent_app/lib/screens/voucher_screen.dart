@@ -9,6 +9,7 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'pay_sheet.dart';
+import '../l10n/l10n.dart';
 
 /// One fee voucher, laid out like a printed receipt.
 class VoucherScreen extends StatelessWidget {
@@ -26,7 +27,7 @@ class VoucherScreen extends StatelessWidget {
     final school = AppScope.of(context).session.school;
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Fee voucher')),
+      appBar: AppBar(title: Text(tr('Fee voucher'))),
       body: AsyncView<InvoiceDetail>(
         load: () => repo.invoice(invoiceId),
         builder: (context, v, reload) {
@@ -70,7 +71,7 @@ class VoucherScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  'Fee voucher ${v.voucherNo}',
+                                  tr('Fee voucher {0}', [v.voucherNo]),
                                   style: text.bodySmall,
                                 ),
                               ],
@@ -99,11 +100,11 @@ class VoucherScreen extends StatelessWidget {
                           Row(
                             children: [
                               Expanded(
-                                child: LabelValue('Student', v.studentName),
+                                child: LabelValue(tr('Student'), v.studentName),
                               ),
                               Expanded(
                                 child: LabelValue(
-                                  'Admission no.',
+                                  tr('Admission no.'),
                                   v.admissionNo,
                                 ),
                               ),
@@ -114,15 +115,15 @@ class VoucherScreen extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: LabelValue(
-                                  'Due date',
+                                  tr('Due date'),
                                   dateLabel(v.dueDate),
                                 ),
                               ),
                               Expanded(
                                 child: LabelValue(
-                                  'Child',
+                                  tr('Child'),
                                   v.siblingPosition == 1
-                                      ? 'Eldest'
+                                      ? tr('Eldest')
                                       : ordinal(v.siblingPosition),
                                 ),
                               ),
@@ -137,10 +138,9 @@ class VoucherScreen extends StatelessWidget {
                                 children: [
                                   if (l.isDiscount)
                                     const Padding(
-                                      padding: EdgeInsets.only(
-                                        right: 8,
-                                        top: 1,
-                                      ),
+                                      padding: EdgeInsetsDirectional.only(
+                                        end: 8,
+                                        top: 1,),
                                       child: Icon(
                                         Icons.local_offer_rounded,
                                         size: 16,
@@ -175,15 +175,15 @@ class VoucherScreen extends StatelessWidget {
                           const _Dashed(),
                           _row(
                             context,
-                            'Total',
+                            tr('Total'),
                             money(v.totalMinor),
                             big: true,
                           ),
                           if (v.paidMinor > 0) ...[
-                            _row(context, 'Paid', money(-v.paidMinor)),
+                            _row(context, tr('Paid'), money(-v.paidMinor)),
                             _row(
                               context,
-                              'Balance due',
+                              tr('Balance due'),
                               money(v.outstandingMinor),
                               big: true,
                             ),
@@ -205,7 +205,7 @@ class VoucherScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 10),
                                   Text(
-                                    'You save ${money(saved)} this month',
+                                    tr('You save {0} this month', [money(saved)]),
                                     style: const TextStyle(
                                       color: AppColors.success,
                                       fontWeight: FontWeight.w700,
@@ -225,7 +225,7 @@ class VoucherScreen extends StatelessWidget {
                 const SizedBox(height: 18),
                 FilledButton(
                   onPressed: () => _pay(context, v, reload),
-                  child: Text('Pay ${money(v.outstandingMinor)}'),
+                  child: Text(tr('Pay {0}', [money(v.outstandingMinor)])),
                 ),
                 const SizedBox(height: 18),
                 Surface(
@@ -244,8 +244,8 @@ class VoucherScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Paying somewhere else?',
+                            Text(
+                              tr('Paying somewhere else?'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.ink,
@@ -253,7 +253,7 @@ class VoucherScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Show this code at the bank, scan it from another phone, or quote voucher ${v.voucherNo} at the school office.',
+                              tr('Show this code at the bank, scan it from another phone, or quote voucher {0} at the school office.', [v.voucherNo]),
                               style: text.bodySmall,
                             ),
                           ],
@@ -314,10 +314,10 @@ class VoucherScreen extends StatelessWidget {
       final paid = await showPaySheet(
         context,
         payment,
-        title: 'Pay ${monthLabel(v.period)} voucher',
+        title: tr('Pay {0} voucher', [monthLabel(v.period)]),
       );
       if (paid && context.mounted) {
-        showSnack(context, 'Payment received. Thank you!');
+        showSnack(context, tr('Payment received. Thank you!'));
         await reload();
       }
     } catch (e) {
@@ -340,7 +340,7 @@ class _Dashed extends StatelessWidget {
           (_) => Container(
             width: 5,
             height: 1.5,
-            margin: const EdgeInsets.only(right: 4),
+            margin: const EdgeInsetsDirectional.only(end: 4),
             color: AppColors.line,
           ),
         ),
@@ -371,7 +371,7 @@ class _QrImageState extends State<_QrImage> {
           return Image.memory(
             snap.data!,
             filterQuality: FilterQuality.none,
-            semanticLabel: 'Payment QR code',
+            semanticLabel: tr('Payment QR code'),
           );
         }
         if (snap.hasError) {

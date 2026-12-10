@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
 import 'tokens.dart';
+import '../l10n/l10n.dart';
 
 /// White rounded card with a soft shadow. The basic building block of every screen.
 class Surface extends StatelessWidget {
@@ -119,7 +120,7 @@ class Pill extends StatelessWidget {
     final c = toneColors(context, tone);
     final fg = onDark ? Colors.white : c.fg;
     return Container(
-      padding: EdgeInsets.fromLTRB(icon == null ? 10 : 8, 5, 10, 5),
+      padding: EdgeInsetsDirectional.fromSTEB(icon == null ? 10 : 8, 5, 10, 5),
       decoration: BoxDecoration(
         color: onDark ? Colors.white.withValues(alpha: 0.16) : c.bg,
         borderRadius: BorderRadius.circular(Radii.pill),
@@ -393,7 +394,7 @@ class _SkeletonListState extends State<SkeletonList>
       ),
     );
     return Semantics(
-      label: 'Loading',
+      label: tr('Loading'),
       child: FadeTransition(
         opacity: Tween(begin: 0.45, end: 1.0).animate(_c),
         child: ListView(

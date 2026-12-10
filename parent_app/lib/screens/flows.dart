@@ -7,33 +7,34 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'pay_sheet.dart';
+import '../l10n/l10n.dart';
 
 /// Today's status of a child in plain words, with a colour.
 ({String label, Tone tone, IconData icon}) todayStatus(Child c) {
   final t = c.lastScanAt == null ? '' : timeLabel(c.lastScanAt!);
   return switch (c.lastScanKind) {
     'gate_in' => (
-      label: 'In school since $t',
+      label: tr('In school since {0}', [t]),
       tone: Tone.success,
       icon: Icons.check_circle_rounded,
     ),
     'gate_out' => (
-      label: 'Left school at $t',
+      label: tr('Left school at {0}', [t]),
       tone: Tone.info,
       icon: Icons.logout_rounded,
     ),
     'bus_board' => (
-      label: 'On the bus since $t',
+      label: tr('On the bus since {0}', [t]),
       tone: Tone.warning,
       icon: Icons.directions_bus_rounded,
     ),
     'bus_alight' => (
-      label: 'Off the bus at $t',
+      label: tr('Off the bus at {0}', [t]),
       tone: Tone.success,
       icon: Icons.directions_bus_rounded,
     ),
     null => (
-      label: 'Not arrived yet',
+      label: tr('Not arrived yet'),
       tone: Tone.neutral,
       icon: Icons.schedule_rounded,
     ),
@@ -109,9 +110,9 @@ Future<bool> payAllFlow(
       () => onLoading?.call(false),
     );
     if (!context.mounted) return false;
-    final paid = await showPaySheet(context, payment, title: 'Pay all fees');
+    final paid = await showPaySheet(context, payment, title: tr('Pay all fees'));
     if (paid && context.mounted) {
-      showSnack(context, 'Payment received. Thank you!');
+      showSnack(context, tr('Payment received. Thank you!'));
     }
     return paid;
   } catch (e) {
@@ -135,12 +136,12 @@ Future<bool> topUpFlow(BuildContext context, Child child) async {
     final paid = await showPaySheet(
       context,
       payment,
-      title: 'Top up ${child.firstName}\'s wallet',
+      title: tr('Top up {0}\'s wallet', [child.firstName]),
     );
     if (paid && context.mounted) {
       showSnack(
         context,
-        '${money(amount)} added to ${child.firstName}\'s wallet.',
+        tr('{0} added to {1}\'s wallet.', [money(amount), child.firstName]),
       );
     }
     return paid;
@@ -155,18 +156,17 @@ Future<bool> blockCardFlow(BuildContext context, Child child) async {
   if (child.activeCardId == null) {
     showSnack(
       context,
-      '${child.firstName} has no active card. The school office can print a new one.',
+      tr('{0} has no active card. The school office can print a new one.', [child.firstName]),
       error: true,
     );
     return false;
   }
   final ok = await confirm(
     context,
-    title: 'Block ${child.firstName}\'s card?',
+    title: tr('Block {0}\'s card?', [child.firstName]),
     message:
-        'The card stops working straight away at the gate, on the bus and in the canteen. '
-        'The school office will print a new one.',
-    action: 'Block card',
+        tr('The card stops working straight away at the gate, on the bus and in the canteen. The school office will print a new one.'),
+    action: tr('Block card'),
     destructive: true,
   );
   if (!ok || !context.mounted) return false;
@@ -176,7 +176,7 @@ Future<bool> blockCardFlow(BuildContext context, Child child) async {
     if (context.mounted) {
       showSnack(
         context,
-        'Card blocked. Please ask the school office for a new one.',
+        tr('Card blocked. Please ask the school office for a new one.'),
       );
     }
     return true;
@@ -217,7 +217,7 @@ class _TopUpAmountSheetState extends State<TopUpAmountSheet> {
   void _submit() {
     final minor = _amount;
     if (minor == null || minor < 10000 || minor > 10000000) {
-      setState(() => _error = 'Enter an amount between Rs 100 and Rs 100,000');
+      setState(() => _error = tr('Enter an amount between Rs 100 and Rs 100,000'));
       return;
     }
     Navigator.pop(context, minor);
@@ -238,12 +238,12 @@ class _TopUpAmountSheetState extends State<TopUpAmountSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Top up ${widget.child.firstName}\'s wallet',
+            tr('Top up {0}\'s wallet', [widget.child.firstName]),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 4),
           Text(
-            'Choose an amount',
+            tr('Choose an amount'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
@@ -270,10 +270,13 @@ class _TopUpAmountSheetState extends State<TopUpAmountSheet> {
           ),
           const SizedBox(height: 14),
           TextField(
+            // Emails, passwords, phone numbers and amounts read left to right, even in Urdu.
+            textDirection: TextDirection.ltr,
+            textAlign: latinAlign,
             controller: _ctrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: 'Other amount',
+              labelText: tr('Other amount'),
               prefixText: 'Rs  ',
               errorText: _error,
             ),
@@ -284,7 +287,7 @@ class _TopUpAmountSheetState extends State<TopUpAmountSheet> {
           FilledButton(
             onPressed: _submit,
             child: Text(
-              _amount == null ? 'Continue' : 'Continue with ${money(_amount!)}',
+              _amount == null ? tr('Continue') : tr('Continue with {0}', [money(_amount!)]),
             ),
           ),
         ],

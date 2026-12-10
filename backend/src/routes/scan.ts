@@ -4,6 +4,7 @@ import { withTx } from '../db/pool.js';
 import { verifyCardToken } from '../lib/cardToken.js';
 import { notifyFamily } from '../lib/events.js';
 import { HttpError } from '../lib/errors.js';
+import { urScan, urTime } from '../lib/urdu.js';
 
 const KIND_TEXT: Record<string, string> = {
   gate_in: 'entered school',
@@ -37,8 +38,8 @@ async function recordScan(tx: Tx, s: ScanInput) {
     const seen = await tx.query<{ id: string }>('SELECT id FROM scan_events WHERE school_id = $1 AND client_scan_id = $2', [s.schoolId, s.clientScanId]);
     if (seen.rows[0]) return { duplicate: true as const, eventId: seen.rows[0].id, student: null };
   }
-  const c = await tx.query<{ status: string; student_id: string; name: string; family_id: string; photo_url: string | null; class_name: string | null; timezone: string }>(
-    `SELECT ic.status, ic.student_id, s.first_name || ' ' || s.last_name AS name, s.family_id, s.photo_url,
+  const c = await tx.query<{ status: string; student_id: string; name: string; gender: string | null; family_id: string; photo_url: string | null; class_name: string | null; timezone: string }>(
+    `SELECT ic.status, ic.student_id, s.first_name || ' ' || s.last_name AS name, s.gender, s.family_id, s.photo_url,
             cl.name AS class_name, sc.timezone
        FROM id_cards ic JOIN students s ON s.id = ic.student_id JOIN schools sc ON sc.id = ic.school_id
        LEFT JOIN classes cl ON cl.id = s.class_id
@@ -72,6 +73,10 @@ async function recordScan(tx: Tx, s: ScanInput) {
     category: 'attendance',
     title: `${card.name} ${KIND_TEXT[s.kind]}`,
     body: `${card.name} ${KIND_TEXT[s.kind]} at ${time}${s.location ? ` (${s.location})` : ''}.`,
+    ur: {
+      title: `${card.name} ${urScan(s.kind, card.gender)}`,
+      body: `${card.name} ${urTime(ev.rows[0].scanned_at, card.timezone)} ${urScan(s.kind, card.gender)}${s.location ? ` (${s.location})` : ''}۔`,
+    },
     data: { studentId: card.student_id, kind: s.kind },
   });
   // The gate screen shows the photo so staff can confirm the card belongs to the child.

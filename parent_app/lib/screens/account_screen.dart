@@ -1,3 +1,4 @@
+import '../widgets/language_switch.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
@@ -8,6 +9,7 @@ import '../ui/tokens.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'help_screen.dart';
+import '../l10n/l10n.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -25,7 +27,7 @@ class AccountScreen extends StatelessWidget {
         .take(2)
         .join();
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      appBar: AppBar(title: Text(tr('Account'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 32),
         children: [
@@ -45,7 +47,7 @@ class AccountScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Parent account',
+                        tr('Parent account'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -54,19 +56,37 @@ class AccountScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SectionHeader('Help'),
+          SectionHeader(tr('Language')),
+          Surface(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const IconBadge(Icons.translate_rounded, color: Color(0xFF0EA5E9), size: 40),
+                    const SizedBox(width: 14),
+                    Expanded(child: Text(tr('App language'), style: Theme.of(context).textTheme.titleSmall)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const LanguageSwitch(),
+              ],
+            ),
+          ),
+          SectionHeader(tr('Help')),
           Surface(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: _Row(
               icon: Icons.menu_book_rounded,
               color: const Color(0xFF8B5CF6),
-              title: 'Help & guides',
-              subtitle: 'Short videos and step-by-step guides',
+              title: tr('Help & guides'),
+              subtitle: tr('Short videos and step-by-step guides'),
               onTap: () => openHelp(context),
             ),
           ),
           if (school != null) ...[
-            const SectionHeader('Contact the school'),
+            SectionHeader(tr('Contact the school')),
             Surface(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
@@ -83,8 +103,8 @@ class AccountScreen extends StatelessWidget {
                     _Row(
                       icon: Icons.call_rounded,
                       color: AppColors.success,
-                      title: 'Call the office',
-                      subtitle: school.phone!,
+                      title: tr('Call the office'),
+                      subtitle: ltr(school.phone!),
                       onTap: () => launchUrl(
                         Uri(
                           scheme: 'tel',
@@ -98,7 +118,7 @@ class AccountScreen extends StatelessWidget {
                     _Row(
                       icon: Icons.mail_rounded,
                       color: AppColors.info,
-                      title: 'Email the office',
+                      title: tr('Email the office'),
                       subtitle: school.email!,
                       onTap: () =>
                           launchUrl(Uri(scheme: 'mailto', path: school.email!)),
@@ -108,7 +128,7 @@ class AccountScreen extends StatelessWidget {
               ),
             ),
           ],
-          const SectionHeader('Security'),
+          SectionHeader(tr('Security')),
           Surface(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Column(
@@ -116,7 +136,7 @@ class AccountScreen extends StatelessWidget {
                 _Row(
                   icon: Icons.lock_rounded,
                   color: const Color(0xFF6366F1),
-                  title: 'Change password',
+                  title: tr('Change password'),
                   onTap: () => showModalBottomSheet<void>(
                     context: context,
                     isScrollControlled: true,
@@ -127,14 +147,14 @@ class AccountScreen extends StatelessWidget {
                 _Row(
                   icon: Icons.logout_rounded,
                   color: AppColors.danger,
-                  title: 'Sign out',
+                  title: tr('Sign out'),
                   danger: true,
                   onTap: () async {
                     if (await confirm(
                       context,
-                      title: 'Sign out?',
-                      message: 'You will need your password to sign in again.',
-                      action: 'Sign out',
+                      title: tr('Sign out?'),
+                      message: tr('You will need your password to sign in again.'),
+                      action: tr('Sign out'),
                     )) {
                       await session.signOut();
                     }
@@ -213,7 +233,7 @@ class _ChangePasswordState extends State<_ChangePassword> {
       await AppScope.of(context).repo.changePassword(_current.text, _next.text);
       if (!mounted) return;
       Navigator.pop(context);
-      showSnack(context, 'Password changed.');
+      showSnack(context, tr('Password changed.'));
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     } finally {
@@ -236,7 +256,7 @@ class _ChangePasswordState extends State<_ChangePassword> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Change password',
+            tr('Change password'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 14),
@@ -246,33 +266,40 @@ class _ChangePasswordState extends State<_ChangePassword> {
               child: Text(_error!, style: const TextStyle(color: kBad)),
             ),
           TextFormField(
+            // Emails, passwords, phone numbers and amounts read left to right, even in Urdu.
+            textDirection: TextDirection.ltr,
+            textAlign: latinAlign,
             controller: _current,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'Current password'),
-            validator: (v) => (v ?? '').isEmpty ? 'Required' : null,
+            decoration: InputDecoration(labelText: tr('Current password')),
+            validator: (v) => (v ?? '').isEmpty ? tr('Required') : null,
           ),
           const SizedBox(height: 12),
           TextFormField(
+            textDirection: TextDirection.ltr,
+            textAlign: latinAlign,
             controller: _next,
             obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'New password',
-              helperText: 'At least 8 characters',
+            decoration: InputDecoration(
+              labelText: tr('New password'),
+              helperText: tr('At least 8 characters'),
             ),
             validator: (v) =>
-                (v ?? '').length < 8 ? 'At least 8 characters' : null,
+                (v ?? '').length < 8 ? tr('At least 8 characters') : null,
           ),
           const SizedBox(height: 12),
           TextFormField(
+            textDirection: TextDirection.ltr,
+            textAlign: latinAlign,
             controller: _confirm,
             obscureText: true,
-            decoration: const InputDecoration(labelText: 'Repeat new password'),
-            validator: (v) => v != _next.text ? 'Passwords do not match' : null,
+            decoration: InputDecoration(labelText: tr('Repeat new password')),
+            validator: (v) => v != _next.text ? tr('Passwords do not match') : null,
           ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _submit,
-            child: const Text('Change password'),
+            child: Text(tr('Change password')),
           ),
         ],
       ),

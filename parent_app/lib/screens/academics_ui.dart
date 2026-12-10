@@ -6,6 +6,7 @@ import '../api/models.dart';
 import '../ui/kit.dart';
 import '../ui/tokens.dart';
 import '../util/format.dart';
+import '../l10n/l10n.dart';
 
 /// Shared look for homework, attendance, calendar and notices.
 
@@ -44,35 +45,35 @@ import '../util/format.dart';
   String status,
 ) => switch (status) {
   'present' => (
-    label: 'Present',
+    label: tr('Present'),
     fg: AppColors.success,
     bg: AppColors.successSoft,
   ),
-  'absent' => (label: 'Absent', fg: AppColors.danger, bg: AppColors.dangerSoft),
-  'late' => (label: 'Late', fg: AppColors.warning, bg: AppColors.warningSoft),
-  'leave' => (label: 'Leave', fg: AppColors.info, bg: AppColors.infoSoft),
+  'absent' => (label: tr('Absent'), fg: AppColors.danger, bg: AppColors.dangerSoft),
+  'late' => (label: tr('Late'), fg: AppColors.warning, bg: AppColors.warningSoft),
+  'leave' => (label: tr('Leave'), fg: AppColors.info, bg: AppColors.infoSoft),
   _ => (label: status, fg: AppColors.ink2, bg: const Color(0xFFF1F5F9)),
 };
 
 ({String label, IconData icon, Color color}) eventStyle(String kind) =>
     switch (kind) {
       'holiday' => (
-        label: 'Holiday',
+        label: tr('Holiday'),
         icon: Icons.celebration_rounded,
         color: const Color(0xFF10B981),
       ),
       'exam' => (
-        label: 'Exams',
+        label: tr('Exams'),
         icon: Icons.edit_note_rounded,
         color: const Color(0xFFEF4444),
       ),
       'meeting' => (
-        label: 'Meeting',
+        label: tr('Meeting'),
         icon: Icons.groups_rounded,
         color: const Color(0xFF3B82F6),
       ),
       _ => (
-        label: 'Event',
+        label: tr('Event'),
         icon: Icons.star_rounded,
         color: const Color(0xFFF59E0B),
       ),
@@ -112,7 +113,7 @@ class DateTile extends StatelessWidget {
                 color: color,
                 fontSize: size * 0.2,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 0.6,
+                letterSpacing: spaced(0.6),
                 height: 1.1,
               ),
             ),
@@ -250,7 +251,7 @@ class ChildSwitcher extends StatelessWidget {
       Widget? leading,
       required VoidCallback onTap,
     }) => Padding(
-      padding: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsetsDirectional.only(end: 8),
       child: Semantics(
         button: true,
         selected: on,
@@ -259,7 +260,7 @@ class ChildSwitcher extends StatelessWidget {
           borderRadius: BorderRadius.circular(Radii.pill),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: EdgeInsets.fromLTRB(leading == null ? 16 : 5, 5, 16, 5),
+            padding: EdgeInsetsDirectional.fromSTEB(leading == null ? 16 : 5, 5, 16, 5),
             decoration: BoxDecoration(
               color: on ? color : AppColors.surface,
               borderRadius: BorderRadius.circular(Radii.pill),
@@ -295,7 +296,7 @@ class ChildSwitcher extends StatelessWidget {
         children: [
           if (allowAll)
             chip(
-              label: 'All',
+              label: tr('All'),
               on: selected == null,
               color: brand,
               onTap: () => onSelect(null),
@@ -345,16 +346,15 @@ class KidStack extends StatelessWidget {
       child: Stack(
         children: [
           for (final (n, (i, c)) in kids.indexed)
-            Positioned(
-              left: n * size * 0.62,
+            PositionedDirectional(
+              start: n * size * 0.62,
               child: KidAvatar(
                 initials: c.initials,
                 color: AppColors.kid(i),
                 photoPath: c.photoPath,
                 size: size,
                 ring: true,
-              ),
-            ),
+              ),),
         ],
       ),
     );
@@ -406,7 +406,7 @@ class HomeworkCard extends StatelessWidget {
                     color: s.color,
                     fontWeight: FontWeight.w800,
                     fontSize: 12.5,
-                    letterSpacing: 0.8,
+                    letterSpacing: spaced(0.8),
                   ),
                 ),
               ),
@@ -547,10 +547,10 @@ class EventRow extends StatelessWidget {
     final s = eventStyle(e.kind);
     final days = daysFromToday(e.startsOn);
     final when = days <= 0
-        ? (e.multiDay ? 'Now on' : 'Today')
+        ? (e.multiDay ? tr('Now on') : tr('Today'))
         : days == 1
-        ? 'Tomorrow'
-        : 'In $days days';
+        ? tr('Tomorrow')
+        : tr('In {0} days', [days]);
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -629,7 +629,7 @@ String positionLabel(int? position, int classSize) {
   final suffix = (v >= 11 && v <= 13)
       ? 'th'
       : (position % 10 < 4 ? s[position % 10] : 'th');
-  return '$position$suffix of $classSize';
+  return Lang.isUrdu ? tr('{0} of {1}', [position, classSize]) : '$position$suffix of $classSize';
 }
 
 String marksText(double n) =>
@@ -704,7 +704,7 @@ class ScoreBar extends StatelessWidget {
       return SizedBox(
         height: height + 6,
         child: Stack(
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           children: [
             Container(
               height: height,
@@ -724,8 +724,8 @@ class ScoreBar extends StatelessWidget {
               ),
             ),
             if (marker != null)
-              Positioned(
-                left: (w * (marker!.clamp(0, 100) / 100) - 1.5).clamp(0, w - 3),
+              PositionedDirectional(
+                start: (w * (marker!.clamp(0, 100) / 100) - 1.5).clamp(0, w - 3),
                 child: Container(
                   width: 3,
                   height: height + 6,
@@ -733,8 +733,7 @@ class ScoreBar extends StatelessWidget {
                     color: AppColors.ink2,
                     borderRadius: BorderRadius.circular(2),
                   ),
-                ),
-              ),
+                ),),
           ],
         ),
       );

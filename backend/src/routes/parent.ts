@@ -5,6 +5,7 @@ import { hashSecret, verifySecret } from '../lib/password.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { audit } from '../lib/events.js';
 import { voucherQrPayload } from './billing.js';
+import { langFromHeader } from '../lib/urdu.js';
 
 export default async function parentRoutes(app: FastifyInstance) {
   const parent = { preHandler: app.requireRole('parent') };
@@ -106,9 +107,14 @@ export default async function parentRoutes(app: FastifyInstance) {
 
   app.get('/me/notifications', parent, async (req) => {
     const { rows } = await app.db.query(
-      `SELECT id, category, title, body, data, created_at, read_at FROM notifications
-        WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
-      [req.user.sub],
+      `SELECT n.id, n.category,
+              CASE WHEN COALESCE($2, u.language) = 'ur' THEN COALESCE(n.title_ur, n.title) ELSE n.title END AS title,
+              CASE WHEN COALESCE($2, u.language) = 'ur' THEN COALESCE(n.body_ur, n.body) ELSE n.body END AS body,
+              n.data, n.created_at, n.read_at
+         FROM notifications n JOIN users u ON u.id = n.user_id
+        WHERE n.user_id = $1 ORDER BY n.created_at DESC LIMIT 100`,
+      // The app says which language it is showing; otherwise the parent's saved choice.
+      [req.user.sub, req.headers['accept-language'] ? langFromHeader(req.headers['accept-language']) : null],
     );
     return rows;
   });

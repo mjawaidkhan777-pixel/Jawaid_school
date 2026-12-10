@@ -31,6 +31,15 @@ export async function audit(
   );
 }
 
+/** An alert in English, with its Urdu wording for people who chose Urdu. */
+export interface Alert {
+  category: string;
+  title: string;
+  body: string;
+  ur?: { title: string; body: string };
+  data?: Record<string, unknown>;
+}
+
 /**
  * Writes a notification for every guardian of a family. The notifications table is an
  * outbox: a push worker (FCM / APNs / SMS / WhatsApp) delivers rows where pushed_at IS NULL.
@@ -38,14 +47,14 @@ export async function audit(
 export async function notifyFamily(
   q: Q,
   familyId: string,
-  n: { category: string; title: string; body: string; data?: Record<string, unknown> },
+  n: Alert,
 ): Promise<number> {
   const res = await q.query(
-    `INSERT INTO notifications (school_id, user_id, category, title, body, data)
-     SELECT u.school_id, u.id, $2, $3, $4, $5
+    `INSERT INTO notifications (school_id, user_id, category, title, body, data, title_ur, body_ur)
+     SELECT u.school_id, u.id, $2, $3, $4, $5, $6, $7
        FROM family_guardians fg JOIN users u ON u.id = fg.user_id
       WHERE fg.family_id = $1 AND u.is_active`,
-    [familyId, n.category, n.title, n.body, n.data ? JSON.stringify(n.data) : null],
+    [familyId, n.category, n.title, n.body, n.data ? JSON.stringify(n.data) : null, n.ur?.title ?? null, n.ur?.body ?? null],
   );
   return res.rowCount ?? 0;
 }

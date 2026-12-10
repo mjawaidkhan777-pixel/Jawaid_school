@@ -7,6 +7,7 @@ import '../app.dart';
 import '../ui/kit.dart';
 import '../ui/tokens.dart';
 import '../widgets/common.dart';
+import '../l10n/l10n.dart';
 
 /// Opens the help centre, or one guide straight away when [focus] names it.
 Future<void> openHelp(BuildContext context, {String? focus}) => Navigator.of(
@@ -20,7 +21,7 @@ class HelpButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: 'Help',
+    tooltip: tr('Help'),
     icon: const Icon(Icons.help_outline_rounded),
     onPressed: () => openHelp(context, focus: guide),
   );
@@ -74,7 +75,7 @@ class _HelpScreenState extends State<HelpScreen> {
     final repo = AppScope.of(context).repo;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.focus == null ? 'Help & guides' : 'Help'),
+        title: Text(widget.focus == null ? tr('Help & guides') : tr('Help')),
       ),
       body: AsyncView<List<HelpGuide>>(
         load: repo.helpGuides,
@@ -121,8 +122,8 @@ class _HelpScreenState extends State<HelpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'How can we help?',
+              Text(
+                tr('How can we help?'),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 22,
@@ -131,7 +132,7 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Short guides and videos for everything in the app.',
+                tr('Short guides and videos for everything in the app.'),
                 style: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
               ),
               const SizedBox(height: 14),
@@ -140,12 +141,12 @@ class _HelpScreenState extends State<HelpScreen> {
                 onChanged: (v) => setState(() => _q = v),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Search, e.g. pay fees',
+                  hintText: tr('Search, e.g. pay fees'),
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _q.isEmpty
                       ? null
                       : IconButton(
-                          tooltip: 'Clear',
+                          tooltip: tr('Clear'),
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () => setState(() {
                             _search.clear();
@@ -164,7 +165,7 @@ class _HelpScreenState extends State<HelpScreen> {
           ),
         ),
         if (q.isEmpty && videos.isNotEmpty) ...[
-          const SectionHeader('Watch and learn'),
+          SectionHeader(tr('Watch and learn')),
           SizedBox(
             height: 150,
             child: ListView.separated(
@@ -177,13 +178,13 @@ class _HelpScreenState extends State<HelpScreen> {
           ),
         ],
         if (found.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: Gap.lg),
             child: Surface(
               child: EmptyState(
                 icon: Icons.search_off_rounded,
-                title: 'Nothing found',
-                message: 'Try another word, or call the school office below.',
+                title: tr('Nothing found'),
+                message: tr('Try another word, or call the school office below.'),
               ),
             ),
           ),
@@ -201,7 +202,7 @@ class _HelpScreenState extends State<HelpScreen> {
             ),
           ),
         ],
-        const SectionHeader('Still need help?'),
+        SectionHeader(tr('Still need help?')),
         const _ContactOffice(),
       ],
     );
@@ -215,12 +216,12 @@ class _VideoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = topicColor(guide.topic);
+    final c = topicColor(guide.topicKey);
     return SizedBox(
       width: 170,
       child: Semantics(
         button: true,
-        label: 'Video: ${guide.title}',
+        label: tr('Video: {0}', [guide.title]),
         excludeSemantics: true,
         child: Surface(
           onTap: onTap,
@@ -273,8 +274,8 @@ class _GuideRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
-    leading: IconBadge(topicIcon(guide.topic), color: topicColor(guide.topic)),
+    contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
+    leading: IconBadge(topicIcon(guide.topicKey), color: topicColor(guide.topicKey)),
     title: Text(
       guide.title,
       style: const TextStyle(fontWeight: FontWeight.w700),
@@ -286,7 +287,7 @@ class _GuideRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (guide.videoUrl != null)
-          const Pill('Video', tone: Tone.info, icon: Icons.play_arrow_rounded),
+          Pill(tr('Video'), tone: Tone.info, icon: Icons.play_arrow_rounded),
         const Icon(Icons.chevron_right_rounded, color: AppColors.faint),
       ],
     ),
@@ -309,11 +310,11 @@ class _ContactOffice extends StatelessWidget {
               Icons.chat_bubble_rounded,
               color: AppColors.info,
             ),
-            title: const Text(
-              'Ask a teacher',
+            title: Text(
+              tr('Ask a teacher'),
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: const Text('Open the Messages tab and tap New message.'),
+            subtitle: Text(tr('Open the Messages tab and tap New message.')),
           ),
           if (school?.phone != null) ...[
             const Divider(indent: 72, endIndent: 16),
@@ -322,11 +323,11 @@ class _ContactOffice extends StatelessWidget {
                 Icons.call_rounded,
                 color: AppColors.success,
               ),
-              title: const Text(
-                'Call the office',
+              title: Text(
+                tr('Call the office'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              subtitle: Text(school!.phone!),
+              subtitle: Text(ltr(school!.phone!)),
               trailing: const Icon(
                 Icons.chevron_right_rounded,
                 color: AppColors.faint,
@@ -364,7 +365,7 @@ class GuideBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = topicColor(guide.topic);
+    final c = topicColor(guide.topicKey);
     return ListView(
       padding: const EdgeInsets.fromLTRB(Gap.page, Gap.sm, Gap.page, 40),
       children: [
@@ -387,7 +388,7 @@ class GuideBody extends StatelessWidget {
               : _VideoLink(url: guide.videoUrl!, color: c),
         ],
         if (guide.steps.isNotEmpty) ...[
-          const SectionHeader('Step by step'),
+          SectionHeader(tr('Step by step')),
           Surface(
             child: Column(
               children: [
@@ -444,7 +445,7 @@ class GuideBody extends StatelessWidget {
                 MaterialPageRoute<void>(builder: (_) => const HelpScreen()),
               ),
               icon: const Icon(Icons.menu_book_rounded),
-              label: const Text('See all help guides'),
+              label: Text(tr('See all help guides')),
             ),
           ),
         ],
@@ -485,14 +486,14 @@ class _HelpfulState extends State<_Helpful> {
         children: [
           Text(
             a == null
-                ? 'Was this helpful?'
-                : (a ? 'Thank you! Glad it helped.' : 'Sorry about that.'),
+                ? tr('Was this helpful?')
+                : (a ? tr('Thank you! Glad it helped.') : tr('Sorry about that.')),
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
           ),
           if (a == false) ...[
             const SizedBox(height: 4),
-            const Text(
-              'Message your child\'s teacher or call the office from the Account tab. We will improve this guide.',
+            Text(
+              tr('Message your child\'s teacher or call the office from the Account tab. We will improve this guide.'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.muted),
             ),
@@ -502,14 +503,14 @@ class _HelpfulState extends State<_Helpful> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _Answer(
-                label: 'Yes',
+                label: tr('Yes'),
                 icon: Icons.thumb_up_alt_rounded,
                 selected: a == true,
                 onTap: () => _say(true),
               ),
               const SizedBox(width: 12),
               _Answer(
-                label: 'No',
+                label: tr('No'),
                 icon: Icons.thumb_down_alt_rounded,
                 selected: a == false,
                 onTap: () => _say(false),
@@ -557,7 +558,7 @@ class _VideoLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Watch the video',
+    label: tr('Watch the video'),
     excludeSemantics: true,
     child: Surface(
       onTap: () =>
@@ -565,7 +566,7 @@ class _VideoLink extends StatelessWidget {
       gradient: LinearGradient(
         colors: [shade(color, 0.04), shade(color, -0.16)],
       ),
-      child: const Row(
+      child: Row(
         children: [
           Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 44),
           SizedBox(width: 14),
@@ -574,7 +575,7 @@ class _VideoLink extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Watch the video',
+                  tr('Watch the video'),
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
@@ -582,7 +583,7 @@ class _VideoLink extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Opens in your video app',
+                  tr('Opens in your video app'),
                   style: TextStyle(color: Colors.white70),
                 ),
               ],
@@ -642,7 +643,7 @@ class _HelpVideoState extends State<HelpVideo> {
     if (c == null || _failed) {
       return Semantics(
         button: true,
-        label: 'Play the video',
+        label: tr('Play the video'),
         excludeSemantics: true,
         child: Surface(
           onTap: _start,
@@ -674,8 +675,8 @@ class _HelpVideoState extends State<HelpVideo> {
                   const SizedBox(height: 12),
                   Text(
                     _failed
-                        ? 'Could not play the video. Tap to try again.'
-                        : 'Watch the video',
+                        ? tr('Could not play the video. Tap to try again.')
+                        : tr('Watch the video'),
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
@@ -684,7 +685,7 @@ class _HelpVideoState extends State<HelpVideo> {
                   ),
                   if (!_failed)
                     Text(
-                      'Short and silent, follow the steps below',
+                      tr('Short and silent, follow the steps below'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.8),
                       ),
@@ -769,7 +770,7 @@ class VideoStage extends StatelessWidget {
             Positioned.fill(
               child: Semantics(
                 button: true,
-                label: v.isPlaying ? 'Pause' : 'Play',
+                label: v.isPlaying ? tr('Pause') : tr('Play'),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () {
@@ -799,11 +800,11 @@ class VideoStage extends StatelessWidget {
                 ),
               ),
             if (onFullScreen != null)
-              Positioned(
+              PositionedDirectional(
                 top: 6,
-                right: 6,
+                end: 6,
                 child: IconButton(
-                  tooltip: 'Full screen',
+                  tooltip: tr('Full screen'),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.black.withValues(alpha: 0.45),
                   ),
@@ -812,8 +813,7 @@ class VideoStage extends StatelessWidget {
                     color: Colors.white,
                   ),
                   onPressed: onFullScreen,
-                ),
-              ),
+                ),),
             Positioned(
               left: 0,
               right: 0,
@@ -892,7 +892,7 @@ class _FullScreenVideoState extends State<_FullScreenVideo> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         leading: IconButton(
-          tooltip: 'Close',
+          tooltip: tr('Close'),
           icon: const Icon(Icons.close),
           onPressed: _close,
         ),

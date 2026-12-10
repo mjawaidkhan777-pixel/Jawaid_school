@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../l10n/l10n.dart';
+
 /// API base URL. Override per build:
 ///   flutter run --dart-define=API_BASE_URL=https://school.example.pk/api
 /// Android emulator talking to a backend on the same PC: http://10.0.2.2:3000/api
@@ -47,6 +49,8 @@ class ApiClient {
 
   Map<String, String> get _headers => {
     'accept': 'application/json',
+    // The server answers in this language where it can (alerts, help guides).
+    'accept-language': Lang.code,
     if (token != null) 'authorization': 'Bearer $token',
   };
 
@@ -95,7 +99,7 @@ class ApiClient {
       throw ApiException(
         0,
         'network',
-        'No connection to the school server. Check your internet and try again.',
+        tr('No connection to the school server. Check your internet and try again.'),
       );
     }
   }

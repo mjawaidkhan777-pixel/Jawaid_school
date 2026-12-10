@@ -29,7 +29,7 @@ export const BUILT_IN_GUIDES: BuiltInGuide[] = [
       'The round buttons on Home open Results, Homework, Attendance, Syllabus, the Calendar and Notices.',
       'Fees lists every fee voucher. Due ones are at the top.',
       'Messages is where you write to your child\'s teachers.',
-      'Alerts collects every notice, absence and payment message. Account has the school\'s phone number and your password.',
+      'Alerts collects every notice, absence and payment message. Account has the school\'s phone number, the app language and your password.',
     ],
   },
   {

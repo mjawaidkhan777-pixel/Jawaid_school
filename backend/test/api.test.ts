@@ -646,6 +646,10 @@ describe('academics: classes, register, homework, notices, calendar', () => {
     const n = await call('GET', '/me/notifications', 'parent');
     expect(n.body[0]).toMatchObject({ category: 'attendance', title: 'Ahmed was marked absent' });
     expect(n.body[0].body).toContain('today');
+    // The same alert in Urdu, for a parent whose app shows Urdu.
+    const ur = await call('GET', '/me/notifications', 'parent', undefined, { 'accept-language': 'ur' });
+    expect(ur.body[0]).toMatchObject({ title: 'Ahmed آج غیر حاضر' });
+    expect(ur.body[0].body).toBe('کلاس رجسٹر میں Ahmed کو آج غیر حاضر درج کیا گیا ہے۔');
     expect((await db.query('SELECT count(*)::int AS n FROM notifications WHERE user_id = $1', [ids.parent])).rows[0].n).toBe(before + 1);
 
     expect((await save('present')).body.parentsNotified).toBe(0);
@@ -1133,5 +1137,35 @@ describe('help centre', () => {
       expect(g.title.length).toBeLessThanOrEqual(60);
       for (const s of g.steps) expect(s.length).toBeLessThanOrEqual(160);
     }
+  });
+});
+
+describe('Urdu', () => {
+  it('saves each person\'s language and sends alerts and guides in it', async () => {
+    expect((await call('PUT', '/me/language', 'parent', { language: 'fr' })).status).toBe(400);
+    expect((await call('PUT', '/me/language', 'parent', { language: 'ur' })).body).toEqual({ language: 'ur' });
+    expect((await call('GET', '/auth/me', 'parent')).body.language).toBe('ur');
+    const login = await call('POST', '/auth/login', undefined, { schoolId, email: 'parent@t.school', password: 'NewPassword1' });
+    expect(login.body.user.language).toBe('ur');
+
+    // With no language header the saved choice is used.
+    const notes = (await call('GET', '/me/notifications', 'parent')).body;
+    expect(notes.find((x: { category: string }) => x.category === 'attendance').title).toContain('غیر حاضر');
+    // The app's header wins, so switching back shows English straight away.
+    const en = (await call('GET', '/me/notifications', 'parent', undefined, { 'accept-language': 'en' })).body;
+    expect(en.find((x: { category: string }) => x.category === 'attendance').title).toContain('marked');
+
+    await call('POST', '/help/guides', 'admin', { audience: 'parent', topic: 'School life', title: 'Sports kit', steps: ['Bring trainers on Friday.'] });
+    const guides = (await call('GET', '/help', 'parent')).body.guides;
+    const pay = guides.find((g: { key: string }) => g.key === 'pay-fees');
+    expect(pay).toMatchObject({ topic: 'فیس', topicKey: 'Fees', title: 'اسکول کی فیس ادا کریں' });
+    expect(pay.steps.length).toBe(5);
+    const own = guides.find((g: { builtIn: boolean }) => !g.builtIn);
+    expect(own).toMatchObject({ topic: 'اسکول کی زندگی', topicKey: 'School life', title: 'Sports kit' }); // the school's own words
+    const staffUr = (await call('GET', '/help', 'teacher', undefined, { 'accept-language': 'ur-PK,en;q=0.5' })).body.guides;
+    expect(staffUr.find((g: { key: string }) => g.key === 'take-register').title).toBe('کلاس کی حاضری لگائیں');
+    // The office reads English.
+    expect((await call('GET', '/help', 'admin')).body.guides.find((g: { key: string }) => g.key === 'pay-fees').title).toBe('Pay school fees');
+    await call('PUT', '/me/language', 'parent', { language: 'en' });
   });
 });

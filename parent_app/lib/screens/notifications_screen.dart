@@ -7,6 +7,7 @@ import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'messages_screen.dart';
+import '../l10n/l10n.dart';
 
 ({IconData icon, Color color}) alertStyle(
   String category,
@@ -102,8 +103,8 @@ String _dayHeading(DateTime t) {
   final now = DateTime.now();
   final d = DateTime(t.year, t.month, t.day);
   final diff = DateTime(now.year, now.month, now.day).difference(d).inDays;
-  if (diff == 0) return 'Today';
-  if (diff == 1) return 'Yesterday';
+  if (diff == 0) return tr('Today');
+  if (diff == 1) return tr('Yesterday');
   return dateLabel(d.toIso8601String());
 }
 
@@ -114,7 +115,7 @@ class NotificationsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('Alerts')),
+      appBar: AppBar(title: Text(tr('Alerts'))),
       body: AsyncView<List<AppNotification>>(
         load: () async {
           final list = await repo.notifications();
@@ -127,12 +128,12 @@ class NotificationsScreen extends StatelessWidget {
         builder: (context, list, reload) {
           if (list.isEmpty) {
             return ListView(
-              children: const [
+              children: [
                 SizedBox(height: 80),
                 EmptyState(
                   icon: Icons.notifications_none_rounded,
-                  title: 'No alerts yet',
-                  message: 'You will be told here when your child arrives, when fees are due and when payments go through.',
+                  title: tr('No alerts yet'),
+                  message: tr('You will be told here when your child arrives, when fees are due and when payments go through.'),
                 ),
               ],
             );

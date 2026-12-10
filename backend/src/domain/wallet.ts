@@ -41,6 +41,10 @@ export async function creditWallet(
       category: 'wallet',
       title: 'Wallet topped up',
       body: `${formatMoney(amountMinor, w.currency)} added. New balance ${formatMoney(w.balance_minor, w.currency)}.`,
+      ur: {
+        title: 'والٹ میں رقم جمع ہو گئی',
+        body: `${formatMoney(amountMinor, w.currency)} جمع ہوئے۔ نیا بیلنس ${formatMoney(w.balance_minor, w.currency)}۔`,
+      },
       data: { studentId },
     });
   }
@@ -225,6 +229,12 @@ export async function purchase(db: Db, req: PurchaseRequest): Promise<PurchaseRe
       body:
         `${summary}: ${formatMoney(total, student.currency)}. Balance ${formatMoney(balanceAfter, student.currency)}.` +
         (flags.length ? ` Flags: ${flags.join(', ')}.` : ''),
+      ur: {
+        title: flags.length ? `خریداری پر توجہ درکار ہے (${student.name})` : `${student.name} کی خریداری`,
+        body:
+          `${summary}: ${formatMoney(total, student.currency)}۔ بیلنس ${formatMoney(balanceAfter, student.currency)}۔` +
+          (flags.length ? ` جانچ درکار ہے: ${flags.join('، ')}۔` : ''),
+      },
       data: { studentId: student.id, transactionId: ins.rows[0].id },
     });
 

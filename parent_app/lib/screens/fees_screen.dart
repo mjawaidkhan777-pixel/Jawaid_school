@@ -10,6 +10,7 @@ import 'flows.dart';
 import 'home_shell.dart';
 import 'voucher_screen.dart';
 import 'help_screen.dart';
+import '../l10n/l10n.dart';
 
 class FeesScreen extends StatelessWidget {
   const FeesScreen({super.key});
@@ -19,7 +20,7 @@ class FeesScreen extends StatelessWidget {
     final repo = AppScope.of(context).repo;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fees'),
+        title: Text(tr('Fees')),
         actions: const [HelpButton('pay-fees')],
       ),
       body: AsyncView<(InvoiceSummary, List<Child>)>(
@@ -35,13 +36,13 @@ class FeesScreen extends StatelessWidget {
             children: [
               _PayAllCard(fees: fees, onPaid: reload),
               if (fees.invoices.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 24),
                   child: EmptyState(
                     icon: Icons.receipt_long_rounded,
-                    title: 'No vouchers yet',
+                    title: tr('No vouchers yet'),
                     message:
-                        'Fee vouchers appear here at the start of each month.',
+                        tr('Fee vouchers appear here at the start of each month.'),
                   ),
                 ),
               for (final entry in byMonth.entries) ...[
@@ -102,7 +103,7 @@ class _PayAllCardState extends State<_PayAllCard> {
     final brand = Theme.of(context).colorScheme.primary;
     final text = Theme.of(context).textTheme;
     if (f.outstandingMinor <= 0) {
-      return const Surface(
+      return Surface(
         child: Row(
           children: [
             IconBadge(
@@ -113,7 +114,7 @@ class _PayAllCardState extends State<_PayAllCard> {
             SizedBox(width: 14),
             Expanded(
               child: Text(
-                'Nothing to pay. All vouchers are paid.',
+                tr('Nothing to pay. All vouchers are paid.'),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: AppColors.ink,
@@ -136,7 +137,7 @@ class _PayAllCardState extends State<_PayAllCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Total due',
+            tr('Total due'),
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.8),
               fontWeight: FontWeight.w600,
@@ -152,7 +153,7 @@ class _PayAllCardState extends State<_PayAllCard> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${f.open.length} voucher${f.open.length == 1 ? '' : 's'}${f.nextDueDate != null ? ' · due ${dateLabel(f.nextDueDate!)}' : ''}',
+            [plural(f.open.length, '{0} voucher', '{0} vouchers'), if (f.nextDueDate != null) tr('due {0}', [dateLabel(f.nextDueDate!)])].join(' · '),
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.8),
               fontWeight: FontWeight.w500,
@@ -170,7 +171,7 @@ class _PayAllCardState extends State<_PayAllCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Sibling discount saves you ${money(saved)}',
+                    tr('Sibling discount saves you {0}', [money(saved)]),
                     style: const TextStyle(
                       color: AppColors.gold,
                       fontWeight: FontWeight.w700,
@@ -196,7 +197,7 @@ class _PayAllCardState extends State<_PayAllCard> {
                       color: brand,
                     ),
                   )
-                : Text('Pay all in one payment'),
+                : Text(tr('Pay all in one payment')),
           ),
         ],
       ),
@@ -219,10 +220,10 @@ class _InvoiceTile extends StatelessWidget {
     final i = invoice;
     final child = children.where((c) => c.id == i.studentId).firstOrNull;
     final note = i.siblingDiscountMinor > 0
-        ? '${ordinal(i.siblingPosition)} child · saves ${money(i.siblingDiscountMinor)}'
+        ? tr('{0} child · saves {1}', [ordinal(i.siblingPosition), money(i.siblingDiscountMinor)])
         : (i.siblingPosition == 1 && children.length > 1
-              ? 'Eldest · full fee'
-              : 'Voucher ${i.voucherNo}');
+              ? tr('Eldest · full fee')
+              : tr('Voucher {0}', [i.voucherNo]));
     return InkWell(
       onTap: () async {
         await Navigator.of(context).push(

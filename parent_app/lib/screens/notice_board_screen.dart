@@ -6,6 +6,7 @@ import '../ui/kit.dart';
 import '../ui/tokens.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
+import '../l10n/l10n.dart';
 
 /// The school's notice board: whole-school notices and those for the children's classes.
 class NoticeBoardScreen extends StatelessWidget {
@@ -15,20 +16,20 @@ class NoticeBoardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context).repo;
     return Scaffold(
-      appBar: AppBar(title: const Text('Notice board')),
+      appBar: AppBar(title: Text(tr('Notice board'))),
       body: AsyncView<List<Notice>>(
         load: repo.notices,
         builder: (context, notices, reload) => ListView(
           padding: const EdgeInsets.fromLTRB(Gap.page, Gap.sm, Gap.page, 40),
           children: [
             if (notices.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: Gap.xl),
                 child: Surface(
                   child: EmptyState(
                     icon: Icons.campaign_rounded,
-                    title: 'No notices',
-                    message: 'Announcements from the school and your children\'s teachers will show here.',
+                    title: tr('No notices'),
+                    message: tr('Announcements from the school and your children\'s teachers will show here.'),
                   ),
                 ),
               ),
@@ -74,9 +75,9 @@ class NoticeCard extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    if (n.pinned) const Pill('Important', tone: Tone.warning),
+                    if (n.pinned) Pill(tr('Important'), tone: Tone.warning),
                     Pill(
-                      n.className ?? 'Whole school',
+                      n.className ?? tr('Whole school'),
                       tone: n.className == null ? Tone.brand : Tone.info,
                     ),
                   ],

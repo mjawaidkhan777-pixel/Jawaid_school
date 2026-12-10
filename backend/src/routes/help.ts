@@ -1,9 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../lib/events.js';
 import { notFound } from '../lib/errors.js';
 import { standardHelpVideo } from '../lib/media.js';
 import { AUDIENCES, BUILT_IN_BY_SLUG, BUILT_IN_GUIDES, type Audience } from '../domain/helpGuides.js';
+import { GUIDES_UR, TOPIC_UR } from '../domain/helpGuidesUr.js';
+import { langFromHeader, type Lang } from '../lib/urdu.js';
 import type { AuthUser, Role } from '../app.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,9 +52,17 @@ function audiencesFor(role: Role): Audience[] {
  */
 export default async function helpRoutes(app: FastifyInstance) {
   const anyone = { preHandler: app.requireRole() };
+
+  /** The language the app asked for, or else the person's saved choice. */
+  async function languageOf(req: FastifyRequest): Promise<Lang> {
+    const h = req.headers['accept-language'];
+    if (h) return langFromHeader(h);
+    const { rows } = await app.db.query<{ language: Lang }>('SELECT language FROM users WHERE id = $1', [req.user.sub]);
+    return rows[0]?.language ?? 'en';
+  }
   const office = { preHandler: app.requireRole(...OFFICE) };
 
-  async function listFor(user: AuthUser, opts: { audience?: Audience; includeHidden: boolean }) {
+  async function listFor(user: AuthUser, opts: { audience?: Audience; includeHidden: boolean; lang?: Lang }) {
     const isOffice = OFFICE.includes(user.role);
     let audiences = audiencesFor(user.role);
     if (opts.audience) audiences = audiences.filter((a) => a === opts.audience);
@@ -87,14 +97,17 @@ export default async function helpRoutes(app: FastifyInstance) {
       ...BUILT_IN_GUIDES.filter((g) => audiences.includes(g.audience)).map((g) => {
         const s = setting.get(g.slug);
         const standard = standardHelpVideo(g.slug);
+        const text = (opts.lang === 'ur' && GUIDES_UR[g.slug]) || g;
         return {
           key: g.slug,
           builtIn: true,
           audience: g.audience,
-          topic: g.topic,
-          title: g.title,
-          summary: g.summary,
-          steps: g.steps,
+          // topicKey stays English so the apps can pick an icon and colour for it.
+          topicKey: g.topic,
+          topic: text.topic,
+          title: text.title,
+          summary: text.summary,
+          steps: text.steps,
           videoUrl: s?.video_url ?? standard,
           standardVideoUrl: standard,
           ownVideo: !!s?.video_url,
@@ -106,7 +119,8 @@ export default async function helpRoutes(app: FastifyInstance) {
         key: g.id as string,
         builtIn: false,
         audience: g.audience as Audience,
-        topic: g.topic as string,
+        topicKey: g.topic as string,
+        topic: (opts.lang === 'ur' && TOPIC_UR[g.topic as string]) || (g.topic as string),
         title: g.title as string,
         summary: g.summary as string | null,
         steps: g.steps as string[],
@@ -124,7 +138,7 @@ export default async function helpRoutes(app: FastifyInstance) {
     const q = z
       .object({ audience: z.enum(AUDIENCES as [Audience, ...Audience[]]).optional(), all: z.enum(['0', '1']).optional() })
       .parse(req.query);
-    return { guides: await listFor(req.user, { audience: q.audience, includeHidden: q.all === '1' }) };
+    return { guides: await listFor(req.user, { audience: q.audience, includeHidden: q.all === '1', lang: await languageOf(req) }) };
   });
 
   /** The school's own video for a standard guide (null goes back to the standard one), or hide it. */
