@@ -36,6 +36,7 @@ class Cards {
 /// An in-memory stand-in for the school API.
 class FakeServer {
   final List<http.Request> requests = [];
+  Map<String, dynamic>? reportedAway;
   String role = 'gate';
   String? language;
   bool offline = false;
@@ -145,7 +146,20 @@ class FakeServer {
             {'weekday': 1, 'position': 1, 'subject': 'English', 'room': null, 'classId': 'g9', 'className': 'Grade 9'},
           ],
           'holidays': [],
+          // Monday: away in period 1 (Saima covers), and covering Kamran's Grade 7 Maths in period 2.
+          'covers': [
+            {'date': '2026-12-07', 'position': 2, 'classId': 'g7', 'className': 'Grade 7', 'subject': 'Maths', 'room': null, 'absentTeacherName': 'Kamran Ali'},
+          ],
+          'coveredBy': [
+            {'date': '2026-12-07', 'position': 1, 'classId': 'g9', 'teacherName': 'Saima Anwar'},
+          ],
+          'away': [
+            {'id': 'ab1', 'startsOn': '2026-12-07', 'endsOn': '2026-12-07', 'periods': [1], 'reason': 'Doctor', 'selfReported': true},
+          ],
         });
+      case ('POST', '/cover/absences'):
+        reportedAway = body;
+        return json({'id': 'ab2', 'lessons': 2, 'droppedCovers': 0}, 201);
       case ('GET', '/teacher/classes'):
         return json({
           'today': '2026-12-08',

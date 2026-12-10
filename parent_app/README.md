@@ -20,6 +20,10 @@ Timetable: what is on now and next, then the week day by day (in English and Urd
 |---|---|
 | ![](../docs/screenshots/parent-app/31-timetable.png) | ![](../docs/screenshots/parent-app/32-urdu-timetable.png) |
 
+| A teacher is away: the cover teacher |
+|---|
+| ![](../docs/screenshots/parent-app/34-cover-teacher.png) |
+
 | Results | Report card | Syllabus |
 |---|---|---|
 | ![](../docs/screenshots/parent-app/15-results.png) | ![](../docs/screenshots/parent-app/16-report-card.png) | ![](../docs/screenshots/parent-app/17-syllabus.png) |
@@ -68,7 +72,7 @@ In Urdu: the same app, right to left
 - **Homework:** what is due, grouped by day ("Due today", "Due tomorrow", …), per child or all children; last week's work stays visible
 - **Class attendance:** the year's attendance % with present / absent / late / leave counts, a month calendar coloured by day, and the days to note with the teacher's remarks
 - **Results:** each child's latest result (grade, score, position in class) and earlier exams; the full report card shows every subject with a bar against the class average, the highest mark, teacher notes, the class teacher's remarks, attendance and how grades work; **Download PDF** opens the printed report card in the phone's PDF viewer to save, share (e.g. on WhatsApp) or print
-- **Timetable:** on Home and on each child's page ("Now: Biology · until 9:20"). A card shows the lesson now with a progress bar and what is next, or when school starts, or that it is over and what the next school day begins with. Below, one tab per school day (swipe between them), opening on today: each period with its times, subject, teacher and room; breaks with their length; finished lessons fade; holidays from the school calendar are marked
+- **Timetable:** on Home and on each child's page ("Now: Biology · until 9:20"). A card shows the lesson now with a progress bar and what is next, or when school starts, or that it is over and what the next school day begins with. Below, one tab per school day (swipe between them), opening on today: each period with its times, subject, teacher and room; breaks with their length; finished lessons fade; holidays from the school calendar are marked; when a teacher is away, the lesson shows the cover teacher ("Hina Saleem (cover teacher)")
 - **Syllabus:** how much of each subject has been covered, the next topic, and every topic with the date it was taught
 - **Profile & health:** allergies (one tap for common ones), conditions, medicines at school, blood group and family doctor, which the child's teachers see at once. Emergency contacts in calling order, shared by all the children, each marked whether they may collect the children from school. Official details (date of birth, B-Form, address) are shown and changed by the office
 - **Messages:** write to any teacher of a child (class teacher first). One conversation per teacher and child, shared by both parents; unread badge on the tab; "Sent" / "Seen"; ready-made starts ("My child will be absent tomorrow."); new replies appear while the chat is open; a message alert opens the conversation

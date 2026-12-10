@@ -37,15 +37,26 @@ class Bell {
       );
 }
 
-/// A lesson this teacher gives.
+/// A lesson this teacher gives: their own, or one they cover for an absent teacher ([coverFor] set).
 class TeachingSlot {
-  TeachingSlot({required this.weekday, required this.position, required this.subject, required this.classId, required this.className, this.room});
+  TeachingSlot({
+    required this.weekday,
+    required this.position,
+    required this.subject,
+    required this.classId,
+    required this.className,
+    this.room,
+    this.isCover = false,
+    this.coverFor,
+  });
   final int weekday;
   final int position;
   final String subject;
   final String classId;
   final String className;
   final String? room;
+  final bool isCover;
+  final String? coverFor;
 
   factory TeachingSlot.fromJson(Map<String, dynamic> j) => TeachingSlot(
         weekday: j['weekday'] as int,
@@ -58,10 +69,44 @@ class TeachingSlot {
 }
 
 class Period {
-  Period(this.bell, this.lesson);
+  Period(this.bell, this.lesson, {this.away = false, this.coveredBy});
   final Bell bell;
   final TeachingSlot? lesson;
+
+  /// The teacher is away for this period; [coveredBy] is who takes their lesson, once the office has arranged it.
+  final bool away;
+  final String? coveredBy;
+
+  /// A lesson this teacher actually teaches (not one they are away for).
+  bool get teaching => lesson != null && !away;
 }
+
+/// A time the teacher is away from school.
+class Absence {
+  Absence({required this.id, required this.startsOn, required this.endsOn, this.periods, this.reason, required this.selfReported});
+  final String id;
+  final String startsOn;
+  final String endsOn;
+  final List<int>? periods;
+  final String? reason;
+  final bool selfReported;
+
+  bool covers(String isoDate, int position) =>
+      startsOn.compareTo(isoDate) <= 0 && endsOn.compareTo(isoDate) >= 0 && (periods == null || periods!.contains(position));
+  bool onDay(String isoDate) => startsOn.compareTo(isoDate) <= 0 && endsOn.compareTo(isoDate) >= 0;
+
+  factory Absence.fromJson(Map<String, dynamic> j) => Absence(
+        id: j['id'] as String,
+        startsOn: j['startsOn'] as String,
+        endsOn: j['endsOn'] as String,
+        periods: (j['periods'] as List?)?.cast<int>(),
+        reason: j['reason'] as String?,
+        selfReported: j['selfReported'] as bool? ?? false,
+      );
+}
+
+/// A lesson on a given date: one this teacher covers.
+typedef DatedCover = ({String date, TeachingSlot lesson});
 
 /// The teacher's week, with the school's "now" so the app can show the current and next lesson.
 class TeacherWeek {
@@ -72,6 +117,9 @@ class TeacherWeek {
     required this.days,
     required this.slots,
     required this.holidays,
+    this.covers = const [],
+    this.coveredBy = const [],
+    this.away = const [],
     DateTime? loadedAt,
   }) : loadedAt = loadedAt ?? DateTime.now();
   final int weekday;
@@ -80,6 +128,13 @@ class TeacherWeek {
   final Map<int, List<Bell>> days;
   final List<TeachingSlot> slots;
   final List<({String title, String startsOn, String endsOn})> holidays;
+
+  /// Lessons this teacher covers for absent colleagues, by date.
+  final List<DatedCover> covers;
+
+  /// Who covers this teacher's own lessons while they are away.
+  final List<({String date, int position, String classId, String teacherName})> coveredBy;
+  final List<Absence> away;
   final DateTime loadedAt;
 
   factory TeacherWeek.fromJson(Map<String, dynamic> j) {
@@ -97,18 +152,69 @@ class TeacherWeek {
         for (final h in (j['holidays'] as List? ?? const []).cast<Map<String, dynamic>>())
           (title: h['title'] as String, startsOn: h['startsOn'] as String, endsOn: h['endsOn'] as String),
       ],
+      covers: [
+        for (final c in (j['covers'] as List? ?? const []).cast<Map<String, dynamic>>())
+          (
+            date: c['date'] as String,
+            lesson: TeachingSlot(
+              weekday: DateTime.parse('${c['date']}T00:00:00Z').weekday,
+              position: c['position'] as int,
+              subject: c['subject'] as String,
+              classId: c['classId'] as String,
+              className: c['className'] as String,
+              room: c['room'] as String?,
+              isCover: true,
+              coverFor: c['absentTeacherName'] as String?,
+            ),
+          ),
+      ],
+      coveredBy: [
+        for (final c in (j['coveredBy'] as List? ?? const []).cast<Map<String, dynamic>>())
+          (date: c['date'] as String, position: c['position'] as int, classId: c['classId'] as String, teacherName: c['teacherName'] as String),
+      ],
+      away: [for (final a in (j['away'] as List? ?? const []).cast<Map<String, dynamic>>()) Absence.fromJson(a)],
     );
   }
+
+  /// Anything to show: the teacher's own lessons or a cover.
+  bool get hasLessons => slots.isNotEmpty || covers.isNotEmpty;
+
+  /// The absence that takes in this date, if any.
+  Absence? awayOn(String isoDate) => away.where((a) => a.onDay(isoDate)).firstOrNull;
+
+  /// Absences that are not over yet, soonest first.
+  List<Absence> get upcomingAway => away.where((a) => a.endsOn.compareTo(date) >= 0).toList();
 
   List<int> get schoolDays => days.keys.toList()..sort();
   int get nowMin => minutesOf(time) + DateTime.now().difference(loadedAt).inMinutes;
 
-  List<Period> periodsOn(int wd) => [
-        for (final b in days[wd] ?? const <Bell>[])
-          Period(b, b.isBreak ? null : slots.where((s) => s.weekday == wd && s.position == b.position).firstOrNull),
-      ];
+  /// The day's periods on this week's date for [wd]: the teacher's own lessons, marked when they are away,
+  /// and lessons they cover for others.
+  List<Period> periodsOn(int wd) {
+    final d = dateOf(wd);
+    return [
+      for (final b in days[wd] ?? const <Bell>[])
+        if (b.isBreak)
+          Period(b, null)
+        else
+          _period(b, wd, d),
+    ];
+  }
 
-  int lessonsOn(int wd) => slots.where((s) => s.weekday == wd).length;
+  Period _period(Bell b, int wd, String d) {
+    final own = slots.where((s) => s.weekday == wd && s.position == b.position).firstOrNull;
+    final isAway = away.any((a) => a.covers(d, b.position));
+    if (own != null && isAway) {
+      final by = coveredBy.where((c) => c.date == d && c.position == b.position && c.classId == own.classId).firstOrNull;
+      return Period(b, own, away: true, coveredBy: by?.teacherName);
+    }
+    if (own != null) return Period(b, own);
+    final cover = covers.where((c) => c.date == d && c.lesson.position == b.position).firstOrNull;
+    return Period(b, cover?.lesson, away: isAway);
+  }
+
+  /// Lessons the teacher actually teaches that day, covers included.
+  int lessonsOn(int wd) => periodsOn(wd).where((p) => p.teaching).length;
 
   String dateOf(int wd) =>
       DateTime.parse('${date}T00:00:00Z').add(Duration(days: wd - weekday)).toIso8601String().substring(0, 10);
@@ -127,7 +233,7 @@ class TeacherWeek {
     if (!schoolToday) return null;
     final m = nowMin;
     for (final p in periodsOn(weekday)) {
-      if (p.lesson != null && p.bell.startMin <= m && m < p.bell.endMin) return p;
+      if (p.teaching && p.bell.startMin <= m && m < p.bell.endMin) return p;
     }
     return null;
   }
@@ -137,7 +243,7 @@ class TeacherWeek {
     if (!schoolToday) return null;
     final m = nowMin;
     for (final p in periodsOn(weekday)) {
-      if (p.lesson != null && p.bell.startMin > m) return p;
+      if (p.teaching && p.bell.startMin > m) return p;
     }
     return null;
   }
@@ -159,6 +265,18 @@ class TimetableService {
   final ApiClient api;
 
   Future<TeacherWeek> myWeek() async => TeacherWeek.fromJson(await api.get('/teacher/timetable') as Map<String, dynamic>);
+
+  /// Tells the office the teacher will be away (whole days). Returns how many of their lessons need cover.
+  Future<int> reportAway({required String startsOn, required String endsOn, String? reason}) async {
+    final r = await api.post('/cover/absences', {
+      'startsOn': startsOn,
+      'endsOn': endsOn,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    }) as Map<String, dynamic>;
+    return r['lessons'] as int? ?? 0;
+  }
+
+  Future<void> cancelAway(String id) => api.delete('/cover/absences/$id');
 }
 
 /// A break's name as the school wrote it, in Urdu when it is one of the usual words.

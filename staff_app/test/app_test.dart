@@ -290,6 +290,34 @@ void main() {
     expect(find.text('Register'), findsWidgets);
   });
 
+  testWidgets('teacher sees cover lessons and tells the office they will be away', (tester) async {
+    final h = await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    await tester.tap(find.text('Now: Grade 9'));
+    await settle(tester);
+
+    // Monday: away for period 1 with Saima covering, and covering Kamran's lesson in period 2.
+    await tester.tap(find.text('Mon'));
+    await settle(tester);
+    expect(find.text('You are away'), findsOneWidget);
+    expect(find.text('Period 1 · Doctor'), findsOneWidget);
+    expect(find.text('Saima Anwar is covering'), findsOneWidget);
+    expect(find.text('Cover for Kamran Ali · Maths'), findsOneWidget);
+    expect(find.text('Cover'), findsOneWidget);
+    expect(find.text('Monday · 1 lesson · 8:00 – 10:30'), findsOneWidget);
+
+    await tester.tap(find.text('I will be away'));
+    await settle(tester);
+    await tester.tap(find.text('Next school day'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Family wedding');
+    await tester.tap(find.text('Tell the office'));
+    await settle(tester);
+    // Tuesday 8 Dec is today, so the next school day is Monday 14 Dec.
+    expect(h.server.reportedAway, {'startsOn': '2026-12-14', 'endsOn': '2026-12-14', 'reason': 'Family wedding'});
+    expect(find.text('The office has been told and will arrange cover for 2 lessons.'), findsOneWidget);
+  });
+
   testWidgets('teacher sets homework and sends a class notice', (tester) async {
     final h = await startApp(tester, role: 'teacher');
     await signIn(tester);

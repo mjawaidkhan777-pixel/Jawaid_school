@@ -1225,12 +1225,19 @@ class Lesson {
     required this.subject,
     this.room,
     this.teacherName,
+    this.coverTeacher,
   });
   final int weekday;
   final int position;
   final String subject;
   final String? room;
   final String? teacherName;
+
+  /// Who takes the lesson on this date because its own teacher is away.
+  final String? coverTeacher;
+
+  Lesson withCover(String name) =>
+      Lesson(weekday: weekday, position: position, subject: subject, room: room, teacherName: teacherName, coverTeacher: name);
 
   factory Lesson.fromJson(Map<String, dynamic> j) => Lesson(
     weekday: j['weekday'] as int,
@@ -1258,9 +1265,13 @@ class Timetable {
     required this.days,
     required this.lessons,
     required this.holidays,
+    this.covers = const [],
     DateTime? loadedAt,
   }) : loadedAt = loadedAt ?? DateTime.now();
   final String? className;
+
+  /// Cover teachers in the coming week, while a lesson's own teacher is away.
+  final List<({String date, int position, String teacherName})> covers;
 
   /// Today at the school: ISO weekday (1 = Monday), "HH:MM" and "YYYY-MM-DD".
   final int weekday;
@@ -1297,6 +1308,10 @@ class Timetable {
             endsOn: h['endsOn'] as String,
           ),
       ],
+      covers: [
+        for (final c in (j['covers'] as List? ?? const []).cast<Map<String, dynamic>>())
+          (date: c['date'] as String, position: c['position'] as int, teacherName: c['teacherName'] as String),
+      ],
     );
   }
 
@@ -1306,15 +1321,16 @@ class Timetable {
   /// Minutes past midnight at the school right now (moves on while the screen stays open).
   int get nowMin => minutesOf(time) + DateTime.now().difference(loadedAt).inMinutes;
 
-  List<Period> periodsOn(int weekday) => [
-    for (final b in days[weekday] ?? const <Bell>[])
-      Period(
-        b,
-        b.isBreak
-            ? null
-            : lessons.where((l) => l.weekday == weekday && l.position == b.position).firstOrNull,
-      ),
-  ];
+  List<Period> periodsOn(int weekday) {
+    final d = dateOf(weekday);
+    Lesson? lessonAt(Bell b) {
+      final l = lessons.where((l) => l.weekday == weekday && l.position == b.position).firstOrNull;
+      final cover = covers.where((c) => c.date == d && c.position == b.position).firstOrNull;
+      return l != null && cover != null ? l.withCover(cover.teacherName) : l;
+    }
+
+    return [for (final b in days[weekday] ?? const <Bell>[]) Period(b, b.isBreak ? null : lessonAt(b))];
+  }
 
   /// The date of [weekday] in the current school week, as "YYYY-MM-DD".
   String dateOf(int weekday) {

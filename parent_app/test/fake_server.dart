@@ -440,6 +440,10 @@ class FakeServer {
           'holidays': [
             {'title': 'Quaid-e-Azam Day', 'startsOn': '2026-12-08', 'endsOn': '2026-12-08'},
           ],
+          // Kamran Ali is away today: Hina Saleem takes Physics.
+          'covers': [
+            {'date': '2026-12-07', 'position': 4, 'teacherName': 'Hina Saleem'},
+          ],
         });
       case ('GET', final p) when p.endsWith('/syllabus'):
         return json({

@@ -259,6 +259,20 @@ export const BUILT_IN_GUIDES: BuiltInGuide[] = [
       'Tap the phone button next to a contact to call them.',
     ],
   },
+  {
+    slug: 'away-cover',
+    audience: 'teacher',
+    topic: 'Classes',
+    title: 'Tell the office you will be away',
+    summary: 'Report an absence, and see the lessons you cover for others.',
+    steps: [
+      'Tap My timetable on the home screen, then I will be away at the top.',
+      'Choose Today, Next school day or Several days. Add a reason if you like: only the office sees it.',
+      'Tap Tell the office. The office gives your lessons to teachers who are free.',
+      'On those days your week shows each lesson crossed out, with who is covering it.',
+      'When you cover a colleague\'s lesson, it shows in your week and on the home screen, marked Cover.',
+    ],
+  },
 
   // ── Gate & bus ─────────────────────────────────────────────────────────────
   {
@@ -343,6 +357,20 @@ export const BUILT_IN_GUIDES: BuiltInGuide[] = [
       'Check each class\'s marks and remarks.',
       'Tap Publish results. Parents get an alert and can see the report card.',
       'Change grade boundaries in Grading scale before publishing.',
+    ],
+  },
+  {
+    slug: 'office-cover',
+    audience: 'office',
+    topic: 'Academics',
+    title: 'Arrange cover for an absent teacher',
+    summary: 'Give an absent teacher\'s lessons to teachers who are free.',
+    steps: [
+      'Open Cover. Teachers who reported an absence in the staff app are already listed.',
+      'Someone else away? Tap Mark a teacher away: choose the days, and the periods if it is not the whole day.',
+      'For each lesson, pick a teacher from the list. Free teachers are listed best first.',
+      'Or tap Fill all fairly: no one gets more than two covers a day.',
+      'Cover teachers get an alert and see the lesson in their timetable. Print gives a cover sheet for the staff room.',
     ],
   },
   {

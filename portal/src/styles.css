@@ -411,3 +411,42 @@ button.tt-cell:focus-visible { outline: 2px solid var(--info); outline-offset: 2
   .tt-cell { min-height: 54px; box-shadow: none; }
   .page-header, .alert, .seg { display: none !important; }
 }
+
+/* ---------- cover for absent teachers */
+.cv-datebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.cv-datebar .btn { min-width: 38px; font-size: 18px; line-height: 1; }
+.cv-datebar input[type='date'] { width: auto; margin-left: 6px; }
+.cv-date { display: grid; min-width: 220px; padding: 2px 10px; }
+.cv-date strong { font-size: 20px; line-height: 1.2; }
+.cv-date span { font-size: 13px; }
+.cv-print-title { display: none; }
+.cv-away { list-style: none; margin: 0; padding: 0; }
+.cv-away li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+.cv-away li:last-child { border-bottom: 0; }
+.cv-away li > div { flex: 1; }
+.cv-avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--warn-soft); color: var(--warn); font-weight: 700; font-size: 13px; }
+.cv-hint { margin-top: -4px; }
+.cv-table td { vertical-align: middle; }
+.cv-period { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--line-2); margin-right: 8px; }
+.cv-open td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.cv-done td:first-child { box-shadow: inset 3px 0 0 var(--good); }
+.cv-open .cv-period { background: var(--warn-soft); color: var(--warn); }
+.cv-done .cv-period { background: var(--good-soft); color: var(--good); }
+.cv-pick { min-width: 300px; }
+.cv-pick select { width: 100%; }
+.cv-open .cv-pick select { border-color: var(--warn); background: #fffdf7; }
+.cv-done .cv-pick select { border-color: color-mix(in srgb, var(--good) 45%, #cfd6e0); background: #f8fdfb; font-weight: 600; }
+.cv-none { color: var(--bad); margin-top: 4px; }
+.cv-print-name { display: none; }
+.cv-periods { display: flex; flex-wrap: wrap; gap: 6px; }
+.cv-periods label { width: 40px; height: 36px; display: grid; place-items: center; border: 1px solid #cfd6e0; border-radius: 8px; cursor: pointer; font-weight: 650; }
+.cv-periods label.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cv-periods input { position: absolute; opacity: 0; pointer-events: none; }
+.cv-periods label:focus-within { outline: 2px solid var(--info); outline-offset: 2px; }
+.dash-cover { display: flex; align-items: center; gap: 14px; }
+.dash-cover > div { flex: 1; }
+@media print {
+  .cv-print-title { display: block; font-size: 20px; margin: 0 0 12px; }
+  .cv-print-name { display: inline; font-weight: 650; }
+  .page-header { display: none !important; }
+}

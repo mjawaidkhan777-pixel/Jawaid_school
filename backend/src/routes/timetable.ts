@@ -311,7 +311,38 @@ export default async function timetableRoutes(app: FastifyInstance) {
       [who, req.user.schoolId],
     );
     const now = await schoolNow(req.user.schoolId);
-    return { now, days: await bells(req.user.schoolId), slots: rows, holidays: await holidays(req.user.schoolId, now.date) };
+    // Cover for absent teachers, from last week to next: lessons this teacher covers, who covers theirs, and when they are away.
+    const [covers, coveredBy, away] = await Promise.all([
+      app.db.query(
+        `SELECT lc.date::text AS date, lc.position, c.id AS "classId", c.name AS "className", t.subject, t.room, u.full_name AS "absentTeacherName"
+           FROM lesson_covers lc
+           JOIN classes c ON c.id = lc.class_id
+           JOIN timetable_slots t ON t.class_id = lc.class_id AND t.weekday = extract(isodow FROM lc.date) AND t.position = lc.position
+           LEFT JOIN users u ON u.id = lc.absent_teacher_id
+          WHERE lc.cover_teacher_id = $1 AND lc.date BETWEEN $2::date - 6 AND $2::date + 7 ORDER BY lc.date, lc.position`,
+        [who, now.date],
+      ),
+      app.db.query(
+        `SELECT lc.date::text AS date, lc.position, lc.class_id AS "classId", u.full_name AS "teacherName"
+           FROM lesson_covers lc JOIN users u ON u.id = lc.cover_teacher_id
+          WHERE lc.absent_teacher_id = $1 AND lc.date BETWEEN $2::date - 6 AND $2::date + 7`,
+        [who, now.date],
+      ),
+      app.db.query(
+        `SELECT id, starts_on::text AS "startsOn", ends_on::text AS "endsOn", periods, reason, (created_by = teacher_id) AS "selfReported"
+           FROM teacher_absences WHERE teacher_id = $1 AND ends_on >= $2::date - 6 ORDER BY starts_on`,
+        [who, now.date],
+      ),
+    ]);
+    return {
+      now,
+      days: await bells(req.user.schoolId),
+      slots: rows,
+      holidays: await holidays(req.user.schoolId, now.date),
+      covers: covers.rows,
+      coveredBy: coveredBy.rows,
+      away: away.rows,
+    };
   });
 
   /** A child's class timetable. */
@@ -330,6 +361,17 @@ export default async function timetableRoutes(app: FastifyInstance) {
       days: await bells(req.user.schoolId),
       slots: classId ? await classSlots(classId) : [],
       holidays: await holidays(req.user.schoolId, now.date),
+      // Who is taking a lesson while its teacher is away, this coming week.
+      covers: classId
+        ? (
+            await app.db.query(
+              `SELECT lc.date::text AS date, lc.position, u.full_name AS "teacherName"
+                 FROM lesson_covers lc JOIN users u ON u.id = lc.cover_teacher_id
+                WHERE lc.class_id = $1 AND lc.date BETWEEN $2::date AND $2::date + 7 ORDER BY lc.date, lc.position`,
+              [classId, now.date],
+            )
+          ).rows
+        : [],
     };
   });
 }

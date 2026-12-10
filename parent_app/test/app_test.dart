@@ -317,6 +317,9 @@ void main() {
     expect(find.text('Now'), findsOneWidget);
     expect(find.text('Break'), findsOneWidget);
     expect(find.text('30 min'), findsOneWidget);
+    // A teacher is away: the cover teacher is shown instead.
+    expect(find.text('Hina Saleem (cover teacher)'), findsOneWidget);
+    expect(find.text('Kamran Ali'), findsNothing);
     // Tuesday is a holiday this week.
     await tester.tap(find.text('Tue'));
     await tester.pumpAndSettle();

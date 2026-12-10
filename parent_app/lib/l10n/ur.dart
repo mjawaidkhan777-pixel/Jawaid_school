@@ -447,4 +447,5 @@ const urdu = <String, String>{
   'Download PDF': 'PDF ڈاؤن لوڈ کریں',
   'The printed report card, to save, share or print': 'چھپا ہوا رپورٹ کارڈ، محفوظ کرنے، بھیجنے یا پرنٹ کرنے کے لیے',
   'Could not open the PDF. Please try again.': 'PDF نہیں کھل سکی۔ براہِ کرم دوبارہ کوشش کریں۔',
+  '{0} (cover teacher)': '{0} (متبادل استاد)',
 };

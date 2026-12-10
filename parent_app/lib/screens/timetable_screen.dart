@@ -490,7 +490,10 @@ class _LessonRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = period.lesson;
     final details = [
-      if (l?.teacherName != null) (Icons.person_rounded, l!.teacherName!),
+      if (l?.coverTeacher != null)
+        (Icons.swap_horiz_rounded, tr('{0} (cover teacher)', [l!.coverTeacher!]))
+      else if (l?.teacherName != null)
+        (Icons.person_rounded, l!.teacherName!),
       if (l?.room != null) (Icons.meeting_room_rounded, l!.room!),
     ];
     return Padding(
@@ -548,7 +551,9 @@ class _LessonRow extends StatelessWidget {
                                         children: [
                                           Icon(icon, size: 15, color: shade(color, -0.05)),
                                           const SizedBox(width: 4),
-                                          Text(text, style: const TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w600, fontSize: 13)),
+                                          Flexible(
+                                            child: Text(text, style: const TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w600, fontSize: 13)),
+                                          ),
                                         ],
                                       ),
                                   ],

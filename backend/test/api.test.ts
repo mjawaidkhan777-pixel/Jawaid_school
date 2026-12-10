@@ -1264,6 +1264,97 @@ describe('timetable', () => {
   });
 });
 
+describe('cover for absent teachers', () => {
+  let date: string; // next Monday, within the week the apps show
+  const lesson = (c: string, p: number, subject: string, teacherId: string) =>
+    call('PUT', `/classes/${ids[c]}/timetable/1/${p}`, 'admin', { subject, teacherId });
+
+  beforeAll(async () => {
+    date = (await db.query<{ d: string }>(
+      `SELECT (d + (8 - extract(isodow FROM d))::int)::text AS d FROM (SELECT (now() AT TIME ZONE timezone)::date AS d FROM schools WHERE id = $1) x`,
+      [schoolId],
+    )).rows[0].d;
+    for (const [key, name] of [['bilal', 'Bilal Ahmed'], ['sana', 'Sana Iqbal']]) {
+      const u = await call('POST', '/users', 'admin', { email: `${key}@t.school`, fullName: name, role: 'teacher', password: PW });
+      ids[key] = u.body.id;
+      tokens[key] = (await call('POST', '/auth/login', undefined, { schoolId, email: `${key}@t.school`, password: PW })).body.token;
+    }
+    // Monday: Ayesha teaches Grade 9 in period 1 and Grade 6 in period 4.
+    expect((await lesson('g9', 2, 'Physics', ids.bilal)).status).toBe(200);
+    expect((await lesson('g6', 1, 'Mathematics', ids.sana)).status).toBe(200);
+    expect((await lesson('g6', 4, 'Urdu', ids.teacher)).status).toBe(200);
+  });
+
+  it('a teacher reports being away; the office sees the lessons and who is free', async () => {
+    expect((await call('POST', '/cover/absences', 'teacher', { startsOn: '2020-01-06' })).body.error).toBe('in_the_past');
+    const r = await call('POST', '/cover/absences', 'teacher', { startsOn: date, reason: 'Wedding in the family' });
+    expect(r.status).toBe(201);
+    expect(r.body).toMatchObject({ startsOn: date, endsOn: date, periods: null, lessons: 2, droppedCovers: 0 });
+    ids.ayeshaAway = r.body.id;
+    const again = await call('POST', '/cover/absences', 'admin', { teacherId: ids.teacher, startsOn: date });
+    expect(again.status).toBe(409);
+    expect(again.body.message).toMatch(/^Ayesha Malik is already marked away on /);
+    expect((await call('GET', `/cover?date=${date}`, 'teacher')).status).toBe(403);
+
+    const board = (await call('GET', `/cover?date=${date}`, 'admin')).body;
+    expect(board.absences).toEqual([expect.objectContaining({ teacherName: 'Ayesha Malik', reason: 'Wedding in the family', selfReported: true })]);
+    const [p1, p4] = board.lessons;
+    expect(p1).toMatchObject({ className: 'Grade 9', position: 1, subject: 'English Literature', teacherName: 'Ayesha Malik', startsAt: '08:00', cover: null });
+    // Sana teaches Grade 6 in period 1, so only Bilal is free.
+    expect(p1.free.map((t: { name: string }) => t.name)).toEqual(['Bilal Ahmed']);
+    // Both are free in period 4; Sana knows Grade 6, so she comes first.
+    expect(p4.free.map((t: { name: string; teachesClass: boolean }) => [t.name, t.teachesClass])).toEqual([['Sana Iqbal', true], ['Bilal Ahmed', false]]);
+  });
+
+  it('gives lessons to free teachers only, and fills the rest fairly', async () => {
+    const put = (p: number, c: string, who: string) => call('PUT', `/cover/${date}/${ids[c]}/${p}`, 'admin', { teacherId: ids[who] });
+    const busy = await put(1, 'g9', 'sana');
+    expect(busy.status).toBe(409);
+    expect(busy.body.message).toMatch(/^Sana Iqbal is not free in period 1 on Mon /);
+    expect((await put(2, 'g9', 'sana')).body.error).toBe('not_needed');
+    const ok = await put(1, 'g9', 'bilal');
+    expect(ok.body).toMatchObject({ teacherName: 'Bilal Ahmed' });
+    const n = await db.query(`SELECT title, title_ur FROM notifications WHERE user_id = $1 AND category = 'cover'`, [ids.bilal]);
+    expect(n.rows).toEqual([{ title: 'Cover: Grade 9, English Literature', title_ur: 'کور: Grade 9، English Literature' }]);
+
+    // Bilal already has a cover this week, so "fill" gives period 4 to Sana.
+    expect((await call('POST', '/cover/fill', 'admin', { date })).body).toEqual({ assigned: 1, left: 0 });
+    const board = (await call('GET', `/cover?date=${date}`, 'admin')).body;
+    expect(board.lessons.map((l: { cover: { teacherName: string } }) => l.cover.teacherName)).toEqual(['Bilal Ahmed', 'Sana Iqbal']);
+    expect((await call('GET', '/cover/summary', 'admin')).body).toMatchObject({ away: expect.any(Number), needCover: expect.any(Number) });
+  });
+
+  it('shows covers in the teachers\' and the parents\' timetables', async () => {
+    const bilal = (await call('GET', '/teacher/timetable', 'bilal')).body;
+    expect(bilal.covers).toEqual([
+      { date, position: 1, classId: ids.g9, className: 'Grade 9', subject: 'English Literature', room: null, absentTeacherName: 'Ayesha Malik' },
+    ]);
+    const ayesha = (await call('GET', '/teacher/timetable', 'teacher')).body;
+    expect(ayesha.away).toEqual([expect.objectContaining({ startsOn: date, endsOn: date, selfReported: true })]);
+    expect(ayesha.coveredBy.map((c: { position: number; teacherName: string }) => [c.position, c.teacherName])).toEqual(
+      expect.arrayContaining([[1, 'Bilal Ahmed'], [4, 'Sana Iqbal']]),
+    );
+    const child = (await call('GET', `/students/${ids.ahmed}/timetable`, 'parent')).body;
+    expect(child.covers).toEqual([{ date, position: 1, teacherName: 'Bilal Ahmed' }]);
+  });
+
+  it('drops a cover when the cover teacher is away too, and cancelling an absence clears its covers', async () => {
+    const r = await call('POST', '/cover/absences', 'admin', { teacherId: ids.bilal, startsOn: date, periods: [1] });
+    expect(r.body).toMatchObject({ periods: [1], droppedCovers: 1 });
+    const board = (await call('GET', `/cover?date=${date}`, 'admin')).body;
+    // Grade 9 period 1 needs cover again and no one is free; Bilal's own Physics lesson (period 2) does not need cover.
+    expect(board.lessons.map((l: { position: number; cover: unknown; free: unknown[] }) => [l.position, l.cover === null, l.free.length])).toEqual([[1, true, 0], [4, false, 2]]);
+    expect((await call('POST', '/cover/fill', 'admin', { date })).body).toEqual({ assigned: 0, left: 1 });
+
+    expect((await call('DELETE', `/cover/absences/${r.body.id}`, 'bilal')).status).toBe(403);
+    expect((await call('DELETE', `/cover/absences/${ids.ayeshaAway}`, 'teacher')).status).toBe(204);
+    expect((await db.query('SELECT count(*)::int AS n FROM lesson_covers WHERE date = $1', [date])).rows[0].n).toBe(0);
+    const cancelled = await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND title = 'Cover cancelled'`, [ids.sana]);
+    expect(cancelled.rows[0].n).toBe(1);
+    expect((await call('DELETE', `/cover/absences/${r.body.id}`, 'admin')).status).toBe(204);
+  });
+});
+
 describe('report card PDF', () => {
   it('gives the parent a short-lived link to the PDF, which is no sign-in token', async () => {
     const link = await call('POST', `/students/${ids.ahmed}/report-cards/${ids.exam}/pdf-link`, 'parent');

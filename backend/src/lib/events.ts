@@ -84,3 +84,11 @@ export async function notifyClassFamilies(q: Db | Tx, schoolId: string, classId:
   );
   return res.rowCount ?? 0;
 }
+
+/** Writes a notification for one staff member or parent. */
+export async function notifyUser(q: Db | Tx, schoolId: string, userId: string, n: Alert): Promise<void> {
+  await q.query(
+    `INSERT INTO notifications (school_id, user_id, category, title, body, data, title_ur, body_ur) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [schoolId, userId, n.category, n.title, n.body, n.data ? JSON.stringify(n.data) : null, n.ur?.title ?? null, n.ur?.body ?? null],
+  );
+}

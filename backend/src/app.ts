@@ -20,6 +20,7 @@ import parentRoutes from './routes/parent.js';
 import academicsRoutes from './routes/academics.js';
 import resultsRoutes from './routes/results.js';
 import timetableRoutes from './routes/timetable.js';
+import coverRoutes from './routes/cover.js';
 import messageRoutes from './routes/messages.js';
 import profileRoutes from './routes/profiles.js';
 import helpRoutes from './routes/help.js';
@@ -144,6 +145,7 @@ export async function buildApp(config: AppConfig, db: Db, opts: { logger?: boole
       await api.register(academicsRoutes);
       await api.register(resultsRoutes);
       await api.register(timetableRoutes);
+      await api.register(coverRoutes);
       await api.register(messageRoutes);
       await api.register(profileRoutes);
       await api.register(helpRoutes);
