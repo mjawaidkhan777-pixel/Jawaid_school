@@ -291,6 +291,26 @@ void main() {
     expect(find.textContaining('Up next'), findsOneWidget);
   });
 
+  testWidgets('timetable: what is on now, then day by day', (tester) async {
+    await startApp(tester, signedIn: true);
+    await tester.ensureVisible(find.text('Timetable').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Timetable').first);
+    await tester.pumpAndSettle();
+    // Now: the second period, with what comes next.
+    expect(find.text('Now · until 9:20'), findsOneWidget);
+    expect(find.text('Next: Physics at 9:50'), findsOneWidget);
+    expect(find.text('Saima Anwar'), findsOneWidget);
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Break'), findsOneWidget);
+    expect(find.text('30 min'), findsOneWidget);
+    // Tuesday is a holiday this week.
+    await tester.tap(find.text('Tue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Holiday: Quaid-e-Azam Day. No lessons on this day.'), findsOneWidget);
+    expect(find.text('Urdu'), findsOneWidget);
+  });
+
   testWidgets('messages: unread badge, read the thread and reply', (tester) async {
     final server = await startApp(tester, signedIn: true);
     // The Messages tab shows one unread message.

@@ -128,6 +128,24 @@ class FakeServer {
         return json({
           'results': [for (final s in sales) {'clientTxnId': s['clientTxnId'], 'ok': true, 'studentName': 'Ahmed Khan', 'flags': ['insufficient_balance']}],
         });
+      case ('GET', '/teacher/timetable'):
+        Map<String, dynamic> bell(int pos, String a, String b, [String? label]) =>
+            {'position': pos, 'label': label, 'startsAt': a, 'endsAt': b, 'isBreak': label != null};
+        final bells = [bell(1, '08:00', '08:40'), bell(2, '08:40', '09:20'), bell(3, '09:20', '09:50', 'Break'), bell(4, '09:50', '10:30')];
+        return json({
+          // Tuesday, during the second period.
+          'now': {'weekday': 2, 'time': '08:50', 'date': '2026-12-08'},
+          'days': [
+            {'weekday': 1, 'bells': bells},
+            {'weekday': 2, 'bells': bells},
+          ],
+          'slots': [
+            {'weekday': 2, 'position': 2, 'subject': 'English', 'room': 'Room 9', 'classId': 'g9', 'className': 'Grade 9'},
+            {'weekday': 2, 'position': 4, 'subject': 'English', 'room': null, 'classId': 'g6', 'className': 'Grade 6'},
+            {'weekday': 1, 'position': 1, 'subject': 'English', 'room': null, 'classId': 'g9', 'className': 'Grade 9'},
+          ],
+          'holidays': [],
+        });
       case ('GET', '/teacher/classes'):
         return json({
           'today': '2026-12-08',

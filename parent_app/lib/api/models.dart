@@ -1184,3 +1184,191 @@ class HelpGuide {
     myAnswer: j['myAnswer'] as bool?,
   );
 }
+
+/// One bell of the school day: a lesson period or a break. Times are "HH:MM", 24-hour.
+class Bell {
+  Bell({
+    required this.position,
+    required this.label,
+    required this.startsAt,
+    required this.endsAt,
+    required this.isBreak,
+  });
+  final int position;
+  final String? label;
+  final String startsAt;
+  final String endsAt;
+  final bool isBreak;
+
+  int get startMin => minutesOf(startsAt);
+  int get endMin => minutesOf(endsAt);
+
+  factory Bell.fromJson(Map<String, dynamic> j) => Bell(
+    position: j['position'] as int,
+    label: j['label'] as String?,
+    startsAt: j['startsAt'] as String,
+    endsAt: j['endsAt'] as String,
+    isBreak: j['isBreak'] as bool? ?? false,
+  );
+}
+
+/// "08:40" -> 520
+int minutesOf(String hhmm) {
+  final p = hhmm.split(':');
+  return int.parse(p[0]) * 60 + int.parse(p[1]);
+}
+
+class Lesson {
+  Lesson({
+    required this.weekday,
+    required this.position,
+    required this.subject,
+    this.room,
+    this.teacherName,
+  });
+  final int weekday;
+  final int position;
+  final String subject;
+  final String? room;
+  final String? teacherName;
+
+  factory Lesson.fromJson(Map<String, dynamic> j) => Lesson(
+    weekday: j['weekday'] as int,
+    position: j['position'] as int,
+    subject: j['subject'] as String,
+    room: j['room'] as String?,
+    teacherName: j['teacherName'] as String?,
+  );
+}
+
+/// One entry of a school day: the bell and, for a lesson period, what is taught.
+class Period {
+  Period(this.bell, this.lesson);
+  final Bell bell;
+  final Lesson? lesson;
+}
+
+/// A child's week at school, with the school's "now" so the app can show the current lesson.
+class Timetable {
+  Timetable({
+    required this.className,
+    required this.weekday,
+    required this.time,
+    required this.date,
+    required this.days,
+    required this.lessons,
+    required this.holidays,
+    DateTime? loadedAt,
+  }) : loadedAt = loadedAt ?? DateTime.now();
+  final String? className;
+
+  /// Today at the school: ISO weekday (1 = Monday), "HH:MM" and "YYYY-MM-DD".
+  final int weekday;
+  final String time;
+  final String date;
+  final Map<int, List<Bell>> days;
+  final List<Lesson> lessons;
+  final List<({String title, String startsOn, String endsOn})> holidays;
+  final DateTime loadedAt;
+
+  factory Timetable.fromJson(Map<String, dynamic> j) {
+    final now = j['now'] as Map<String, dynamic>;
+    return Timetable(
+      className: j['className'] as String?,
+      weekday: now['weekday'] as int,
+      time: now['time'] as String,
+      date: now['date'] as String,
+      days: {
+        for (final d in (j['days'] as List).cast<Map<String, dynamic>>())
+          d['weekday'] as int: [
+            for (final b in (d['bells'] as List).cast<Map<String, dynamic>>())
+              Bell.fromJson(b),
+          ],
+      },
+      lessons: [
+        for (final s in (j['slots'] as List).cast<Map<String, dynamic>>())
+          Lesson.fromJson(s),
+      ],
+      holidays: [
+        for (final h in (j['holidays'] as List? ?? const []).cast<Map<String, dynamic>>())
+          (
+            title: h['title'] as String,
+            startsOn: h['startsOn'] as String,
+            endsOn: h['endsOn'] as String,
+          ),
+      ],
+    );
+  }
+
+  bool get isEmpty => lessons.isEmpty;
+  List<int> get schoolDays => days.keys.toList()..sort();
+
+  /// Minutes past midnight at the school right now (moves on while the screen stays open).
+  int get nowMin => minutesOf(time) + DateTime.now().difference(loadedAt).inMinutes;
+
+  List<Period> periodsOn(int weekday) => [
+    for (final b in days[weekday] ?? const <Bell>[])
+      Period(
+        b,
+        b.isBreak
+            ? null
+            : lessons.where((l) => l.weekday == weekday && l.position == b.position).firstOrNull,
+      ),
+  ];
+
+  /// The date of [weekday] in the current school week, as "YYYY-MM-DD".
+  String dateOf(int weekday) {
+    final d = DateTime.parse('${date}T00:00:00Z').add(Duration(days: weekday - this.weekday));
+    return d.toIso8601String().substring(0, 10);
+  }
+
+  /// A holiday from the school calendar on that date, if any.
+  String? holidayOn(String isoDate) {
+    for (final h in holidays) {
+      if (h.startsOn.compareTo(isoDate) <= 0 && h.endsOn.compareTo(isoDate) >= 0) return h.title;
+    }
+    return null;
+  }
+
+  bool isSchoolDay(int wd) => (days[wd]?.isNotEmpty ?? false) && holidayOn(dateOf(wd)) == null;
+
+  /// The next school day after today (wrapping into next week), or null if there is none.
+  int? get nextSchoolDay {
+    for (var i = 1; i <= 7; i++) {
+      final wd = (weekday - 1 + i) % 7 + 1;
+      // Next week's dates are past the calendar window, so only check the bell schedule there.
+      final nextWeek = weekday - 1 + i >= 7;
+      if ((days[wd]?.isNotEmpty ?? false) && (nextWeek || holidayOn(dateOf(wd)) == null)) return wd;
+    }
+    return null;
+  }
+
+  /// Which day to open on: today while school is on or about to start, otherwise the next school day.
+  int get openingDay {
+    final today = days[weekday];
+    if (today != null && today.isNotEmpty && isSchoolDay(weekday) && nowMin < today.last.endMin) {
+      return weekday;
+    }
+    return nextSchoolDay ?? schoolDays.firstOrNull ?? weekday;
+  }
+
+  /// The period happening now (lesson or break), today only.
+  Period? get current {
+    if (!isSchoolDay(weekday)) return null;
+    final m = nowMin;
+    for (final p in periodsOn(weekday)) {
+      if (p.bell.startMin <= m && m < p.bell.endMin) return p;
+    }
+    return null;
+  }
+
+  /// The next lesson today that has not started yet.
+  Period? get nextToday {
+    if (!isSchoolDay(weekday)) return null;
+    final m = nowMin;
+    for (final p in periodsOn(weekday)) {
+      if (p.lesson != null && p.bell.startMin > m) return p;
+    }
+    return null;
+  }
+}

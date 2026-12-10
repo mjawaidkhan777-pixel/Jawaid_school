@@ -16,7 +16,9 @@ import 'calendar_screen.dart';
 import 'homework_screen.dart';
 import 'notice_board_screen.dart';
 import 'results_screen.dart';
+import 'help_screen.dart';
 import 'syllabus_screen.dart';
+import 'timetable_screen.dart';
 import '../l10n/l10n.dart';
 
 class _HomeData {
@@ -169,10 +171,10 @@ class HomeScreen extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: QuickAction(
-                                      icon: Icons.workspace_premium_rounded,
-                                      label: tr('Results'),
-                                      color: const Color(0xFFE11D48),
-                                      onTap: () => open(const ResultsScreen()),
+                                      icon: Icons.schedule_rounded,
+                                      label: tr('Timetable'),
+                                      color: const Color(0xFF0D9488),
+                                      onTap: () => open(const TimetableScreen()),
                                     ),
                                   ),
                                   Expanded(
@@ -188,8 +190,15 @@ class HomeScreen extends StatelessWidget {
                                       icon: Icons.event_available_rounded,
                                       label: tr('Attendance'),
                                       color: const Color(0xFF6366F1),
-                                      onTap: () =>
-                                          open(const AttendanceScreen()),
+                                      onTap: () => open(const AttendanceScreen()),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: QuickAction(
+                                      icon: Icons.workspace_premium_rounded,
+                                      label: tr('Results'),
+                                      color: const Color(0xFFE11D48),
+                                      onTap: () => open(const ResultsScreen()),
                                     ),
                                   ),
                                 ],
@@ -211,8 +220,7 @@ class HomeScreen extends StatelessWidget {
                                       icon: Icons.calendar_month_rounded,
                                       label: tr('Calendar'),
                                       color: const Color(0xFF0EA5E9),
-                                      onTap: () =>
-                                          open(const SchoolCalendarScreen()),
+                                      onTap: () => open(const SchoolCalendarScreen()),
                                     ),
                                   ),
                                   Expanded(
@@ -220,8 +228,15 @@ class HomeScreen extends StatelessWidget {
                                       icon: Icons.campaign_rounded,
                                       label: tr('Notices'),
                                       color: const Color(0xFFF59E0B),
-                                      onTap: () =>
-                                          open(const NoticeBoardScreen()),
+                                      onTap: () => open(const NoticeBoardScreen()),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: QuickAction(
+                                      icon: Icons.help_rounded,
+                                      label: tr('Help'),
+                                      color: const Color(0xFF64748B),
+                                      onTap: () => open(const HelpScreen()),
                                     ),
                                   ),
                                 ],

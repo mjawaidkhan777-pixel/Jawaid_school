@@ -196,3 +196,27 @@ String monthShort(int month) => _mon(month);
 
 /// "December 2026"
 String monthYear(DateTime d) => '${_month(d.month)} ${d.year}';
+
+/// 1 = Monday ... 7 = Sunday, in the app's language: "Monday" / "پیر".
+String weekdayName(int wd) => _weekday(wd);
+
+/// "Mon" / "پیر".
+String weekdayShort(int wd) => _wd(wd);
+
+/// A bell time, "13:10" -> "1:10". Timetables read in 12-hour time without AM/PM, as schools print them.
+String clock(String hhmm) {
+  final p = hhmm.split(':');
+  final h = int.parse(p[0]) % 12;
+  return '${h == 0 ? 12 : h}:${p[1]}';
+}
+
+/// "8:00 – 8:40", kept left-to-right inside Urdu text.
+String clockSpan(String from, String to) => ltr('${clock(from)} – ${clock(to)}');
+
+/// A break's name as the school wrote it, in Urdu when it is one of the usual words.
+String breakName(String? label) => switch (label?.trim().toLowerCase()) {
+  null || '' || 'break' => tr('Break'),
+  'lunch' || 'lunch break' => tr('Lunch break'),
+  'assembly' => tr('Assembly'),
+  _ => label!,
+};

@@ -14,6 +14,12 @@ The parents' app for the school platform. One codebase for Android, iOS and the 
 |---|---|---|---|
 | ![](../docs/screenshots/parent-app/11-homework.png) | ![](../docs/screenshots/parent-app/12-attendance.png) | ![](../docs/screenshots/parent-app/13-calendar.png) | ![](../docs/screenshots/parent-app/14-notices.png) |
 
+Timetable: what is on now and next, then the week day by day (in English and Urdu)
+
+| Timetable | In Urdu |
+|---|---|
+| ![](../docs/screenshots/parent-app/31-timetable.png) | ![](../docs/screenshots/parent-app/32-urdu-timetable.png) |
+
 | Results | Report card | Syllabus |
 |---|---|---|
 | ![](../docs/screenshots/parent-app/15-results.png) | ![](../docs/screenshots/parent-app/16-report-card.png) | ![](../docs/screenshots/parent-app/17-syllabus.png) |
@@ -58,6 +64,7 @@ In Urdu: the same app, right to left
 - **Homework:** what is due, grouped by day ("Due today", "Due tomorrow", …), per child or all children; last week's work stays visible
 - **Class attendance:** the year's attendance % with present / absent / late / leave counts, a month calendar coloured by day, and the days to note with the teacher's remarks
 - **Results:** each child's latest result (grade, score, position in class) and earlier exams; the full report card shows every subject with a bar against the class average, the highest mark, teacher notes, the class teacher's remarks, attendance and how grades work
+- **Timetable:** on Home and on each child's page ("Now: Biology · until 9:20"). A card shows the lesson now with a progress bar and what is next, or when school starts, or that it is over and what the next school day begins with. Below, one tab per school day (swipe between them), opening on today: each period with its times, subject, teacher and room; breaks with their length; finished lessons fade; holidays from the school calendar are marked
 - **Syllabus:** how much of each subject has been covered, the next topic, and every topic with the date it was taught
 - **Profile & health:** allergies (one tap for common ones), conditions, medicines at school, blood group and family doctor, which the child's teachers see at once. Emergency contacts in calling order, shared by all the children, each marked whether they may collect the children from school. Official details (date of birth, B-Form, address) are shown and changed by the office
 - **Messages:** write to any teacher of a child (class teacher first). One conversation per teacher and child, shared by both parents; unread badge on the tab; "Sent" / "Seen"; ready-made starts ("My child will be absent tomorrow."); new replies appear while the chat is open; a message alert opens the conversation

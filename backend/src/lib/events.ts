@@ -70,3 +70,17 @@ export function formatMoney(minor: number, currency = 'PKR'): string {
   const major = minor / 100;
   return `${symbol} ${major.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
+
+/** Writes one notification per guardian of every active student in the class (or the whole school when classId is null). */
+export async function notifyClassFamilies(q: Db | Tx, schoolId: string, classId: string | null, n: Alert): Promise<number> {
+  const res = await q.query(
+    `INSERT INTO notifications (school_id, user_id, category, title, body, data, title_ur, body_ur)
+     SELECT DISTINCT u.school_id, u.id, $3::text, $4::text, $5::text, $6::jsonb, $7::text, $8::text
+       FROM students s
+       JOIN family_guardians fg ON fg.family_id = s.family_id
+       JOIN users u ON u.id = fg.user_id AND u.is_active
+      WHERE s.school_id = $1 AND s.status = 'active' AND ($2::uuid IS NULL OR s.class_id = $2)`,
+    [schoolId, classId, n.category, n.title, n.body, n.data ? JSON.stringify(n.data) : null, n.ur?.title ?? null, n.ur?.body ?? null],
+  );
+  return res.rowCount ?? 0;
+}

@@ -407,6 +407,38 @@ class FakeServer {
           ],
           'passPercent': 33,
         });
+      case ('GET', final p) when p.endsWith('/timetable'):
+        Map<String, dynamic> bell(int pos, String a, String b, [String? label]) => {
+          'position': pos,
+          'label': label,
+          'startsAt': a,
+          'endsAt': b,
+          'isBreak': label != null,
+        };
+        final bells = [
+          bell(1, '08:00', '08:40'),
+          bell(2, '08:40', '09:20'),
+          bell(3, '09:20', '09:50', 'Break'),
+          bell(4, '09:50', '10:30'),
+        ];
+        return json({
+          // A Monday, during the second period.
+          'now': {'weekday': 1, 'time': '08:50', 'date': '2026-12-07'},
+          'className': 'Grade 9',
+          'days': [
+            {'weekday': 1, 'bells': bells},
+            {'weekday': 2, 'bells': bells},
+          ],
+          'slots': [
+            {'weekday': 1, 'position': 1, 'subject': 'English', 'room': null, 'teacherName': 'Ayesha Malik'},
+            {'weekday': 1, 'position': 2, 'subject': 'Mathematics', 'room': 'Room 9', 'teacherName': 'Saima Anwar'},
+            {'weekday': 1, 'position': 4, 'subject': 'Physics', 'room': 'Science lab', 'teacherName': 'Kamran Ali'},
+            {'weekday': 2, 'position': 1, 'subject': 'Urdu', 'room': null, 'teacherName': 'Bushra Naz'},
+          ],
+          'holidays': [
+            {'title': 'Quaid-e-Azam Day', 'startsOn': '2026-12-08', 'endsOn': '2026-12-08'},
+          ],
+        });
       case ('GET', final p) when p.endsWith('/syllabus'):
         return json({
           'total': 5,

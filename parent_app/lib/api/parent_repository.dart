@@ -220,4 +220,8 @@ class ParentRepository {
   String mediaUrl(String url) => url.startsWith('/')
       ? Uri.parse(api.baseUrl).resolve(url).toString()
       : url;
+
+  Future<Timetable> timetable(String studentId) async => Timetable.fromJson(
+    await api.get('/students/$studentId/timetable') as Map<String, dynamic>,
+  );
 }

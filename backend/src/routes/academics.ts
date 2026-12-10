@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { withTx, type Db, type Tx } from '../db/pool.js';
-import { audit, formatDate, type Alert } from '../lib/events.js';
+import { withTx } from '../db/pool.js';
+import { audit, formatDate, notifyClassFamilies } from '../lib/events.js';
 import { UR_ATTENDANCE, urDate } from '../lib/urdu.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import type { AuthUser } from '../app.js';
@@ -41,24 +41,6 @@ export default async function academicsRoutes(app: FastifyInstance) {
     if (!c) throw notFound('Class');
     if (user.role !== 'admin' && !c.assigned) throw forbidden('You do not teach this class');
     return { name: c.name };
-  }
-
-  /** Writes one notification per guardian of every active student in the class (or the whole school). */
-  async function notifyClassFamilies(
-    q: Db | Tx,
-    schoolId: string,
-    classId: string | null,
-    n: Alert,
-  ) {
-    await q.query(
-      `INSERT INTO notifications (school_id, user_id, category, title, body, data, title_ur, body_ur)
-       SELECT DISTINCT u.school_id, u.id, $3::text, $4::text, $5::text, $6::jsonb, $7::text, $8::text
-         FROM students s
-         JOIN family_guardians fg ON fg.family_id = s.family_id
-         JOIN users u ON u.id = fg.user_id AND u.is_active
-        WHERE s.school_id = $1 AND s.status = 'active' AND ($2::uuid IS NULL OR s.class_id = $2)`,
-      [schoolId, classId, n.category, n.title, n.body, n.data ? JSON.stringify(n.data) : null, n.ur?.title ?? null, n.ur?.body ?? null],
-    );
   }
 
   // ------------------------------------------------------------ teachers & classes

@@ -11,6 +11,10 @@ student ID card, and teachers take the class register, set homework and send not
 |---|---|---|---|
 | ![](../docs/screenshots/staff-app/6-teacher-home.png) | ![](../docs/screenshots/staff-app/7-register.png) | ![](../docs/screenshots/staff-app/8-register-saved.png) | ![](../docs/screenshots/staff-app/9-set-homework.png) |
 
+| Teacher: lesson now and next | My timetable |
+|---|---|
+| ![](../docs/screenshots/staff-app/24-teacher-timetable-home.png) | ![](../docs/screenshots/staff-app/25-my-timetable.png) |
+
 | Exam marks | Entering marks | Syllabus |
 |---|---|---|
 | ![](../docs/screenshots/staff-app/10-marks.png) | ![](../docs/screenshots/staff-app/11-enter-marks.png) | ![](../docs/screenshots/staff-app/12-syllabus.png) |
@@ -41,6 +45,7 @@ In Urdu (one tap on "اردو" in the app bar or on the sign-in screen)
 - "My classes" on the home screen: each class with its size and whether today's register is done (and how many are absent)
 - **Register:** one row per child with Present / Late / Absent / Leave and an optional note. Children who scanned in at the gate are already marked present, so the teacher only checks the rest; "Mark the other N present" does the common case in one tap. Past days can be opened and corrected; holidays are shown
 - Saving tells the parents of every child newly marked absent, late or on leave
+- **My timetable:** the home screen says what the teacher is teaching now and where they go next ("Next: Grade 6 at 10:30 · English · Room 6"). Tapping it opens the week, one tab per school day with each lesson's class, subject and room, free periods and breaks; tapping a lesson opens that class (register, homework, marks)
 - **Homework:** pick a subject, write what to do, choose the due day ("Next school day", a weekday or any date). Parents of the class are told straight away. Teachers can remove their own homework
 - **Notice to parents:** a short notice to every family in the class
 - **Marks:** pick the exam, add each subject paper (e.g. English out of 100), then type the marks in one list per paper. The app refuses marks above the total and anything that is not a whole or half mark, and has an "Absent" button. A progress bar per subject shows how many are marked; the class list shows each student's percentage, grade and position. Once the office publishes the results, marks are locked

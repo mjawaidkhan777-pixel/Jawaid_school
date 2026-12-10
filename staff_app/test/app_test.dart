@@ -272,6 +272,24 @@ void main() {
     expect(find.text('Register saved. 1 family was told.'), findsOneWidget);
   });
 
+  testWidgets('teacher sees the lesson now and their week', (tester) async {
+    await startApp(tester, role: 'teacher');
+    await signIn(tester);
+    expect(find.text('Now: Grade 9'), findsOneWidget);
+    expect(find.text('English until 9:20 · Next: Grade 6 at 9:50'), findsOneWidget);
+
+    await tester.tap(find.text('Now: Grade 9'));
+    await settle(tester);
+    expect(find.text('Today · 2 lessons · 8:00 – 10:30'), findsOneWidget);
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Free'), findsOneWidget);
+    expect(find.text('Break'), findsOneWidget);
+    // A lesson opens its class.
+    await tester.tap(find.text('Grade 9'));
+    await settle(tester);
+    expect(find.text('Register'), findsWidgets);
+  });
+
   testWidgets('teacher sets homework and sends a class notice', (tester) async {
     final h = await startApp(tester, role: 'teacher');
     await signIn(tester);

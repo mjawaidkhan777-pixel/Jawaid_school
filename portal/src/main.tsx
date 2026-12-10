@@ -17,6 +17,7 @@ import Canteen from './pages/Canteen';
 import Audit from './pages/Audit';
 import Exams from './pages/Exams';
 import ClassTeachers from './pages/ClassTeachers';
+import Timetable from './pages/Timetable';
 import SchoolCalendar from './pages/SchoolCalendar';
 import NoticeBoard from './pages/NoticeBoard';
 import Grading from './pages/Grading';
@@ -49,6 +50,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="canteen" element={<Canteen />} />
           <Route path="exams" element={<Exams />} />
           <Route path="class-teachers" element={<ClassTeachers />} />
+          <Route path="timetable" element={<Timetable />} />
           <Route path="calendar" element={<SchoolCalendar />} />
           <Route path="notices" element={<NoticeBoard />} />
           <Route path="grading" element={<Grading />} />

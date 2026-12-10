@@ -10,6 +10,7 @@ import 'messages_screen.dart';
 import '../core/messaging.dart';
 import 'pos_screen.dart';
 import 'help_screen.dart';
+import 'timetable_screen.dart';
 import '../l10n/l10n.dart';
 import '../widgets/language_switch.dart';
 
@@ -45,6 +46,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             if (user.canTeach) ...[
+              TodayLessonsCard(teaching: Teaching(scope.session.api)),
               const _MyClasses(),
               const SizedBox(height: 12),
               const _MessagesCard(),

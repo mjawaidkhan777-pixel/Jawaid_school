@@ -331,6 +331,62 @@ const out = await withTx(db, async (tx) => {
     );
   }
 
+  // ---------------------------------------------------------- timetable
+  // Monday to Thursday: eight periods with a break after the third. Friday is shorter for Jumu'ah.
+  const long: [string, string, string?][] = [
+    ['08:00', '08:40'], ['08:40', '09:20'], ['09:20', '10:00'], ['10:00', '10:30', 'Break'],
+    ['10:30', '11:10'], ['11:10', '11:50'], ['11:50', '12:30'], ['12:30', '13:10'],
+  ];
+  const short: [string, string, string?][] = [
+    ['08:00', '08:35'], ['08:35', '09:10'], ['09:10', '09:45'], ['09:45', '10:05', 'Break'], ['10:05', '10:40'], ['10:40', '11:15'],
+  ];
+  for (const day of [1, 2, 3, 4, 5]) {
+    for (const [i, [from, to, label]] of (day === 5 ? short : long).entries()) {
+      await tx.query(
+        'INSERT INTO timetable_bells (school_id, weekday, position, label, starts_at, ends_at, is_break) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [school, day, i + 1, label ?? null, from, to, !!label],
+      );
+    }
+  }
+  const saima = await user('saima@demo.school', 'Saima Anwar', 'teacher');
+  const kamran = await user('kamran@demo.school', 'Kamran Ali', 'teacher');
+  const bushra = await user('bushra@demo.school', 'Bushra Naz', 'teacher');
+  const qari = await user('hafeez@demo.school', 'Qari Abdul Hafeez', 'teacher');
+  const [ayesha, usman, hina] = teachers.map(([, t]) => t);
+  // Subject -> [teacher, room] for each class. Rooms default to the class's own room.
+  const lessons: Record<string, [string, string, string | null][]> = {
+    [g9]: [['English', ayesha, null], ['Mathematics', saima, null], ['Physics', kamran, 'Science lab'], ['Chemistry', kamran, 'Science lab'],
+      ['Urdu', bushra, null], ['Biology', kamran, 'Science lab'], ['Islamiyat', qari, null]],
+    [g6]: [['Mathematics', saima, null], ['English', ayesha, null], ['Science', kamran, 'Science lab'], ['Urdu', bushra, null],
+      ['Social Studies', usman, null], ['Islamiyat', qari, null], ['Computer', usman, 'Computer lab']],
+    [g2]: [['English', hina, null], ['Mathematics', hina, null], ['Urdu', bushra, null], ['General Knowledge', hina, null],
+      ['Islamiyat', qari, null], ['Art', hina, 'Art room'], ['Games', hina, 'Playground']],
+  };
+  const roomOf: Record<string, string> = { [g9]: 'Room 9', [g6]: 'Room 6', [g2]: 'Room 2' };
+  for (const [c, list] of Object.entries(lessons)) {
+    for (const t of new Set(list.map((l) => l[1]))) {
+      await tx.query('INSERT INTO class_teachers (class_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [c, t]);
+    }
+  }
+  // Fill each day greedily: every class takes the next subject in its (rotated) list whose teacher is free.
+  for (const day of [1, 2, 3, 4, 5]) {
+    const periods = (day === 5 ? short : long).flatMap((b, i) => (b[2] ? [] : [i + 1]));
+    const queue = Object.fromEntries(Object.entries(lessons).map(([c, l], ci) => [c, [...l.slice((day + ci) % l.length), ...l.slice(0, (day + ci) % l.length)]]));
+    for (const pos of periods) {
+      const busy = new Set<string>();
+      for (const c of [g9, g6, g2]) {
+        const i = queue[c].findIndex(([, t]) => !busy.has(t));
+        // Nobody free: a library period, which needs no subject teacher.
+        const [[subject, t, room]] = i < 0 ? [['Library', null, 'Library']] : queue[c].splice(i, 1);
+        if (t) busy.add(t);
+        await tx.query(
+          'INSERT INTO timetable_slots (school_id, class_id, weekday, position, subject, teacher_id, room, updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          [school, c, day, pos, subject, t, room ?? roomOf[c], admin],
+        );
+      }
+    }
+  }
+
   // ---------------------------------------------------------- help centre
   // The standard guides ship with the app; this is one of the school's own.
   await tx.query(

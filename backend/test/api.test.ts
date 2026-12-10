@@ -1169,3 +1169,97 @@ describe('Urdu', () => {
     await call('PUT', '/me/language', 'parent', { language: 'en' });
   });
 });
+
+describe('timetable', () => {
+  const day = (weekday: number, bells: { startsAt: string; endsAt: string; label?: string; isBreak?: boolean }[]) => ({ weekday, bells });
+  const monday = day(1, [
+    { startsAt: '08:00', endsAt: '08:40' },
+    { startsAt: '08:40', endsAt: '09:20' },
+    { startsAt: '09:20', endsAt: '09:50', label: 'Break', isBreak: true },
+    { startsAt: '09:50', endsAt: '10:30' },
+  ]);
+
+  it('sets the bell schedule day by day and checks the times', async () => {
+    const bad = await call('PUT', '/timetable/bells', 'admin', { days: [day(1, [{ startsAt: '08:00', endsAt: '08:40' }, { startsAt: '08:30', endsAt: '09:00' }])] });
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toBe('Monday, period 2 starts before the one above it ends');
+    expect((await call('PUT', '/timetable/bells', 'teacher', { days: [monday] })).status).toBe(403);
+
+    const friday = day(5, [{ startsAt: '08:00', endsAt: '08:35' }, { startsAt: '08:35', endsAt: '09:10' }]);
+    const r = await call('PUT', '/timetable/bells', 'admin', { days: [monday, friday] });
+    expect(r.status).toBe(200);
+    expect(r.body.days.map((d: { weekday: number }) => d.weekday)).toEqual([1, 5]);
+    expect(r.body.days[0].bells[2]).toEqual({ position: 3, label: 'Break', startsAt: '09:20', endsAt: '09:50', isBreak: true });
+    // Everyone signed in can read the bells.
+    expect((await call('GET', '/timetable/bells', 'parent')).body.days).toHaveLength(2);
+  });
+
+  it('fills lessons and never puts a teacher in two classes at once', async () => {
+    const set = (c: string, d: number, p: number, body: object) => call('PUT', `/classes/${ids[c]}/timetable/${d}/${p}`, 'admin', body);
+    const r = await set('g9', 1, 1, { subject: 'English', teacherId: ids.teacher, room: 'Room 9' });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ weekday: 1, position: 1, subject: 'English', teacherName: 'Ayesha Malik', room: 'Room 9' });
+    // Changing a lesson replaces it.
+    expect((await set('g9', 1, 1, { subject: 'English Literature', teacherId: ids.teacher })).body.room).toBeNull();
+
+    const clash = await set('g6', 1, 1, { subject: 'English', teacherId: ids.teacher });
+    expect(clash.status).toBe(409);
+    expect(clash.body.message).toBe('Ayesha Malik already teaches Grade 9 on Monday in period 1');
+    expect((await set('g6', 1, 3, { subject: 'Maths' })).body.error).toBe('is_break');
+    expect((await set('g6', 2, 1, { subject: 'Maths' })).body.error).toBe('no_period');
+    expect((await set('g6', 1, 1, { subject: 'English', teacherId: ids.gate })).body.error).toBe('not_teacher');
+    expect((await call('PUT', `/classes/${ids.g6}/timetable/1/1`, 'teacher', { subject: 'Maths' })).status).toBe(403);
+    expect((await set('g6', 1, 2, { subject: 'Mathematics' })).status).toBe(200);
+
+    // The office sees when other classes keep each teacher busy.
+    const g6 = await call('GET', `/classes/${ids.g6}/timetable`, 'admin');
+    expect(g6.body.busy).toEqual([{ teacherId: ids.teacher, weekday: 1, position: 1, className: 'Grade 9' }]);
+    expect((await call('GET', '/timetable/classes', 'admin')).body.find((c: { name: string }) => c.name === 'Grade 9')).toMatchObject({ filled: 1, periods: 5 });
+    expect(await call('GET', '/timetable/subjects', 'admin').then((x) => x.body)).toEqual(expect.arrayContaining(['English Literature', 'Mathematics']));
+  });
+
+  it('copies a day, skipping breaks and busy teachers', async () => {
+    await call('PUT', `/classes/${ids.g9}/timetable/1/2`, 'admin', { subject: 'Physics' });
+    // Friday has two periods: both are copied.
+    const r = await call('POST', `/classes/${ids.g9}/timetable/copy-day`, 'admin', { from: 1, to: [5] });
+    expect(r.body).toEqual({ copied: 2, skipped: 0 });
+    const t = await call('GET', `/classes/${ids.g9}/timetable`, 'teacher');
+    expect(t.status).toBe(200);
+    expect(t.body.busy).toBeUndefined();
+    expect(t.body.slots.filter((s: { weekday: number }) => s.weekday === 5).map((s: { subject: string }) => s.subject)).toEqual(['English Literature', 'Physics']);
+    expect((await call('GET', `/classes/${ids.g6}/timetable`, 'teacher')).status).toBe(403);
+  });
+
+  it('shows the teacher their week and parents their child\'s week', async () => {
+    const mine = await call('GET', '/teacher/timetable', 'teacher');
+    expect(mine.body.slots).toEqual([
+      { weekday: 1, position: 1, subject: 'English Literature', room: null, classId: ids.g9, className: 'Grade 9' },
+      { weekday: 5, position: 1, subject: 'English Literature', room: null, classId: ids.g9, className: 'Grade 9' },
+    ]);
+    expect(mine.body.now).toMatchObject({ weekday: expect.any(Number), time: expect.stringMatching(/^\d\d:\d\d$/) });
+
+    const child = await call('GET', `/students/${ids.ahmed}/timetable`, 'parent');
+    expect(child.status).toBe(200);
+    expect(child.body.className).toBe('Grade 9');
+    expect(child.body.slots[0]).toMatchObject({ subject: 'English Literature', teacherName: 'Ayesha Malik' });
+    expect(child.body.days).toHaveLength(2);
+    expect((await call('GET', `/students/${ids.ahmed}/timetable`, 'otherParent')).status).toBe(404);
+  });
+
+  it('tells families about a new timetable, in their language', async () => {
+    await call('PUT', '/me/language', 'parent', { language: 'ur' });
+    expect((await call('POST', `/classes/${ids.g9}/timetable/notify`, 'admin')).body.sent).toBeGreaterThan(0);
+    const n = (await call('GET', '/me/notifications', 'parent')).body;
+    const list = Array.isArray(n) ? n : n.items ?? n.notifications;
+    expect(list[0]).toMatchObject({ category: 'timetable', title: 'Grade 9 کا نیا ٹائم ٹیبل' });
+    await call('PUT', '/me/language', 'parent', { language: 'en' });
+  });
+
+  it('removes lessons with their periods', async () => {
+    expect((await call('DELETE', `/classes/${ids.g6}/timetable/1/2`, 'admin')).status).toBe(204);
+    // Dropping Friday from the bell schedule removes Friday's lessons.
+    await call('PUT', '/timetable/bells', 'admin', { days: [monday] });
+    const t = await call('GET', `/classes/${ids.g9}/timetable`, 'admin');
+    expect(t.body.slots.map((s: { weekday: number }) => s.weekday)).toEqual([1, 1]);
+  });
+});

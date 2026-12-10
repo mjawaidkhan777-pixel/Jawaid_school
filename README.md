@@ -18,6 +18,16 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **School calendar** | **Notice board** |
 | ![School calendar](docs/screenshots/10-school-calendar.png) | ![Notice board](docs/screenshots/11-notice-board.png) |
 
+**Timetable: bell times set once (a shorter Friday is fine), then each class's week; a teacher can never be in two classes at once**
+
+| Class week (prints for the classroom wall) | Setting a lesson: busy teachers are greyed out |
+|---|---|
+| ![Timetable](docs/screenshots/16-timetable.png) | ![Lesson](docs/screenshots/17-timetable-lesson.png) |
+
+| Parent: what is on now, day by day | Teacher: lesson now and next on the home screen | Teacher: my week |
+|---|---|---|
+| ![](docs/screenshots/parent-app/31-timetable.png) | ![](docs/screenshots/staff-app/24-teacher-timetable-home.png) | ![](docs/screenshots/staff-app/25-my-timetable.png) |
+
 **Parent–teacher messages, read only for the office**
 
 ![Messages](docs/screenshots/12-messages.png)
@@ -50,7 +60,7 @@ A school management platform for parents, teachers, admins, the accounts office,
 | **QR student cards** | Ed25519-signed QR tokens that can't be forged; scanners verify offline using only the public key. Re-issuing a card revokes the old one. Parents can block a lost card from the app. Revocation list for offline scanners. Printable QR PNG. |
 | **Attendance** | Gate, bus, library and exam scans; repeat scans within 2 minutes are ignored; parent notified ("Ahmed entered school at 7:52 AM"); student photo returned for staff to check. |
 | **Wallet / canteen** | Parent top-up (credited only after the gateway confirms), daily spending limit, PIN above an amount, blocked categories and items, automatic allergy blocking from the student profile, retry-safe purchases, offline POS sync (records and flags problems instead of losing sales), parent notified on every purchase. |
-| **Academics** | Class register pre-filled from gate scans, homework, notice board, school calendar. **Exams and report cards:** teachers add subject papers and enter marks in the Staff app (checks for over-the-total marks, half marks, absent); grades on the board scale (A1 from 80%, pass from 33% per subject), class position (shared on equal totals), class average and highest mark per subject, class teacher remarks and attendance on the card. The office publishes when marking is done; parents are alerted and marks lock until unpublished. **Syllabus:** topics per subject, ticked off as taught; parents see the progress. |
+| **Academics** | Class register pre-filled from gate scans, homework, notice board, school calendar. **Exams and report cards:** teachers add subject papers and enter marks in the Staff app (checks for over-the-total marks, half marks, absent); grades on the board scale (A1 from 80%, pass from 33% per subject), class position (shared on equal totals), class average and highest mark per subject, class teacher remarks and attendance on the card. The office publishes when marking is done; parents are alerted and marks lock until unpublished. **Syllabus:** topics per subject, ticked off as taught; parents see the progress. **Timetable:** the school's bell times day by day (shorter Fridays and Saturday half-days fit), each class's week with subject, teacher and room; a teacher can never be put in two classes at once, "copy a day" fills a week fast, and changing a bell time keeps every lesson in place. Parents see what their child has now and next and the week day by day (holidays from the school calendar are marked); teachers see their next lesson on the home screen and open the class from it; the office prints any class's or teacher's week and can tell a class's parents about a new timetable. |
 | **Help centre** | 25 built-in guides for parents, teachers, the gate, the canteen and the office, written to match the screens word for word, with short silent screen recordings for the common tasks (pay fees, message a teacher, health notes, the register, homework, marks). A "?" on the busiest screens opens the right guide. The school can use its own video (YouTube, Vimeo, Drive), hide guides and add its own; "Was this helpful?" answers show the office what to improve. |
 | **Urdu** | The parent and staff apps in English or Urdu, chosen on the sign-in screen or in Account (one tap in the staff app bar). Urdu turns the whole layout right to left and uses Noto Naskh Arabic, with English names and numbers kept in Plus Jakarta Sans; dates and times read the Urdu way (10 دسمبر، صبح 7:52); amounts stay "Rs 1,500"; emails, phone numbers, marks and percentages stay left to right. Alerts are written in English and Urdu (fees, payments, canteen, gate and bus scans with the right verb ending for a boy or a girl, register, homework, messages, results) and each person sees their own language; the standard help guides come in Urdu too. A test fails if any text on screen has no Urdu. The office portal stays in English. |
 | **Security** | Role-based access (admin, accountant, teacher, parent, canteen, gate), parents only see their own children, scrypt-hashed passwords and PINs, multi-tenant (`school_id` on every table), audit log. |
@@ -68,6 +78,7 @@ React + Vite web app for admin and accounts staff (`portal/`):
 - **Sibling discount:** the full rule editor with a live 4-child example and history
 - **Exams & results:** create exams, see marking progress class by class, publish results to parents (or unpublish to correct), and print report cards for a whole class (one A4 page each, with the school logo and signature lines)
 - **Classes & teachers:** who teaches each class and who is the class teacher (ticks and one radio button), add a teacher account, and a warning for any class without a class teacher
+- **Timetable:** set the bell times once (day by day, with breaks), then click any period of a class to set the subject, teacher and room. Teachers busy in another class at that time are shown as busy, "Copy a day" fills the week fast, "By teacher" shows anyone's week, "Tell parents" sends the class an alert, and Print gives a clean page for the classroom wall
 - **Grading scale:** start from the Pakistani board scale (A1 from 80%, pass 33%) or set the school's own grades and pass mark; problems are shown while typing and a "Try it" box shows the grade for any score
 - **School calendar:** holidays, exams, meetings and events by month; parents see them in their app
 - **Notice board:** send a notice to the whole school or one class, pin important ones to the top, remove old ones
@@ -129,6 +140,7 @@ All routes are under `/api`.
 | Help centre | `GET /help?audience=&all=` (each person sees their own role's guides), `POST /help/:key/feedback`, `PUT /help/builtin/:slug` (own video, hide), `POST /help/guides`, `PUT /help/guides/:id`, `DELETE /help/guides/:id` (office); videos at `/media/help/*.mp4` |
 | Report cards | `GET /students/:id/report-cards`, `GET /students/:id/report-cards/:examId` (parents see published ones only) |
 | Syllabus | `GET /classes/:id/syllabus`, `POST /classes/:id/syllabus`, `PATCH /syllabus/:id`, `DELETE /syllabus/:id`, `GET /students/:id/syllabus` |
+| Timetable | `GET /timetable/bells`, `PUT /timetable/bells` (office), `GET /timetable/classes`, `GET /timetable/subjects`, `GET /classes/:id/timetable`, `PUT /classes/:id/timetable/:weekday/:period`, `DELETE /classes/:id/timetable/:weekday/:period`, `POST /classes/:id/timetable/copy-day`, `POST /classes/:id/timetable/notify`, `GET /teacher/timetable` (`?userId=` for the office), `GET /students/:id/timetable` |
 | School calendar | `GET /calendar?from=&to=`, `POST /calendar` (admin), `DELETE /calendar/:id` |
 | Demo only | `POST /dev/simulate-payment` (only when `ALLOW_DEMO_PAYMENTS=true`) |
 
@@ -136,7 +148,7 @@ All routes are under `/api`.
 
 ```
 backend/
-  migrations/*.sql             database schema (001 init … 010 help)
+  migrations/*.sql             database schema (001 init … 012 timetable)
   src/domain/siblingDiscount.ts discount engine (pure, fully unit-tested)
   src/domain/billing.ts        invoices + payments
   src/domain/wallet.ts         wallet + canteen purchase rules
@@ -159,4 +171,4 @@ docs/screenshots/              screenshots used in this README
 - Push worker delivering the `notifications` outbox via FCM, SMS or WhatsApp
 - Push notifications through Firebase
 - Student photo upload; bulk import of students from Excel
-- Academics: timetable, report card PDF download in the parent app; transport GPS; HR and payroll
+- Academics: report card PDF download in the parent app; substitute teachers when a teacher is away; transport GPS; HR and payroll

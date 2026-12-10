@@ -14,6 +14,7 @@ import 'homework_screen.dart';
 import 'profile_screen.dart';
 import 'results_screen.dart';
 import 'syllabus_screen.dart';
+import 'timetable_screen.dart';
 import 'wallet_controls_screen.dart';
 import '../l10n/l10n.dart';
 
@@ -27,6 +28,7 @@ class _ChildData {
     this.homework,
     this.results,
     this.syllabus,
+    this.timetable,
   );
   final Child child;
   final List<Child> all;
@@ -36,6 +38,7 @@ class _ChildData {
   final List<Homework> homework;
   final List<ReportCardSummary> results;
   final Syllabus syllabus;
+  final Timetable? timetable;
 }
 
 /// Everything about one child: today, canteen wallet, attendance, ID card.
@@ -66,6 +69,7 @@ class ChildScreen extends StatelessWidget {
               repo.homework(),
               repo.reportCards(childId),
               repo.syllabus(childId),
+              repo.timetable(childId).then<Timetable?>((t) => t, onError: (_) => null),
             ]);
             final all = results[0] as List<Child>;
             final child = all.firstWhere((c) => c.id == childId);
@@ -84,6 +88,7 @@ class ChildScreen extends StatelessWidget {
                   .toList(),
               results[5] as List<ReportCardSummary>,
               results[6] as Syllabus,
+              results[7] as Timetable?,
             );
           },
           builder: (context, d, reload) => ListView(
@@ -115,6 +120,7 @@ class ChildScreen extends StatelessWidget {
                       child: d.child,
                       results: d.results,
                       syllabus: d.syllabus,
+                      timetable: d.timetable,
                       color: color,
                     ),
                     SectionHeader(tr('Profile')),
@@ -842,11 +848,13 @@ class _LearningCard extends StatelessWidget {
     required this.child,
     required this.results,
     required this.syllabus,
+    required this.timetable,
     required this.color,
   });
   final Child child;
   final List<ReportCardSummary> results;
   final Syllabus syllabus;
+  final Timetable? timetable;
   final Color color;
 
   @override
@@ -858,6 +866,15 @@ class _LearningCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         children: [
+          ListTile(
+            onTap: () => push(TimetableScreen(childId: child.id)),
+            contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
+            leading: const IconBadge(Icons.schedule_rounded, color: Color(0xFF0D9488)),
+            title: Text(tr('Timetable'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(timetable == null ? tr('Not added yet') : timetableSummary(timetable!)),
+            trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.faint),
+          ),
+          const Divider(indent: 72, endIndent: 16),
           ListTile(
             onTap: () => latest == null
                 ? push(ResultsScreen(childId: child.id))
@@ -876,7 +893,7 @@ class _LearningCard extends StatelessWidget {
                   )
                 : GradeBadge(latest.grade, percent: latest.percent),
             title: Text(
-              latest == null ? tr('Results') : '${latest.name} results',
+              latest == null ? tr('Results') : tr('{0} results', [latest.name]),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(

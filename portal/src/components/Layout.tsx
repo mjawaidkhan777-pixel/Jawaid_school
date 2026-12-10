@@ -10,6 +10,7 @@ const NAV: { to: string; label: string; icon: string; roles: string[]; section?:
   { to: '/fees', label: 'Fee setup', icon: '≡', roles: ['admin', 'accountant'] },
   { to: '/sibling-discount', label: 'Sibling discount', icon: '%', roles: ['admin', 'accountant'] },
   { section: 'Academics', to: '/class-teachers', label: 'Classes & teachers', icon: '☷', roles: ['admin'] },
+  { to: '/timetable', label: 'Timetable', icon: '◷', roles: ['admin'] },
   { to: '/exams', label: 'Exams & results', icon: '✎', roles: ['admin'] },
   { to: '/grading', label: 'Grading scale', icon: '★', roles: ['admin'] },
   { to: '/calendar', label: 'School calendar', icon: '▤', roles: ['admin'] },
